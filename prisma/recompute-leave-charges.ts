@@ -29,6 +29,7 @@
 // biome-ignore-all lint/suspicious/noConsole: one-off CLI script — console is the output channel
 
 import { PrismaClient } from '@prisma/client';
+import { WORK_DAYS_SELECT, workDowsOf } from '../src/lib/attendance/schedule';
 import { HOLIDAY_SCOPE_SELECT, holidayDatesForBranch } from '../src/lib/leave/holiday-scope';
 import { perMinuteRate, replayOverQuota } from '../src/lib/leave/over-quota';
 import { penaltyMinutesBy } from '../src/lib/leave/penalty-minutes';
@@ -85,6 +86,7 @@ async function main() {
       employee: {
         select: {
           branchId: true,
+          ...WORK_DAYS_SELECT,
           salaryType: true,
           baseSalary: true,
           nickname: true,
@@ -117,6 +119,7 @@ async function main() {
       endDate: r.endDate,
       // Company + home-branch holidays, exactly as approval counts them.
       holidays: holidayDatesForBranch(inWindow, r.employee.branchId),
+      workDows: workDowsOf(r.employee),
     });
     charged.set(r.id, segment.minutes * workingDays.length);
   }

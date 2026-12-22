@@ -22,6 +22,7 @@
 // biome-ignore-all lint/suspicious/noConsole: seed scripts are CLI tools — console is the output channel
 
 import { Prisma, PrismaClient } from '@prisma/client';
+import { WORK_DAYS_SELECT, workDowsOf } from '../src/lib/attendance/schedule';
 import { HOLIDAY_SCOPE_SELECT, holidayDatesForBranch } from '../src/lib/leave/holiday-scope';
 import { segmentFor } from '../src/lib/leave/units';
 import { workingDaysIn } from '../src/lib/leave/working-days';
@@ -242,7 +243,7 @@ async function main() {
 
   const employees = await prisma.employee.findMany({
     orderBy: { firstName: 'asc' },
-    select: { id: true, firstName: true, lastName: true, branchId: true },
+    select: { id: true, firstName: true, lastName: true, branchId: true, ...WORK_DAYS_SELECT },
   });
   if (employees.length === 0) {
     throw new Error('No employees found — run `npm run db:seed:employees` first.');
@@ -302,6 +303,7 @@ async function main() {
         startDate,
         endDate,
         holidays: holidayDatesForBranch(inWindow, emp.branchId),
+        workDows: workDowsOf(emp),
       });
       const segment = segmentFor('FullDay', cfg);
       chargedMinutes = (segment?.minutes ?? 0) * workingDays.length;

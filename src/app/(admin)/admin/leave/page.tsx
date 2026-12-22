@@ -22,11 +22,11 @@ import { StatusBadge, type StatusKey } from '@/components/ui/status-badge';
 import { getPermittedBranches } from '@/lib/auth/branch-scope';
 import { requirePermission } from '@/lib/auth/check-permission';
 import { prisma } from '@/lib/db/prisma';
-import { HOLIDAY_SCOPE_SELECT, holidayDatesForBranch } from '@/lib/leave/holiday-scope';
+import { HOLIDAY_SCOPE_SELECT } from '@/lib/leave/holiday-scope';
 import { getLeaveConfig } from '@/lib/leave/leave-config';
+import { leaveRequestWorkingDays } from '@/lib/leave/request-working-days';
 import { leaveDurationLabel } from '@/lib/leave/units';
 import { restoreLeaveRequest } from '@/lib/leave/void';
-import { workingDaysIn } from '@/lib/leave/working-days';
 import { buildPageMeta, pageArgs, parsePageParam } from '@/lib/pagination';
 import { signAttendancePhotoUrls } from '@/lib/storage/signed-urls';
 import { loadLeaveInbox } from './_load-inbox';
@@ -123,17 +123,11 @@ export default async function AdminLeaveInboxPage({
 
   // View-model for the interactive (non-trash) list. The client LeaveInbox
   // renders each row as a button that opens the review modal.
-  // Per row: company holidays + that employee's home-branch closures.
-  const holidaysFor = (branchId: string) => holidayDatesForBranch(holidays, branchId);
   const vm: LeaveRowVM[] = isTrash
     ? []
     : await Promise.all(
         rows.map(async (r) => {
-          const workingDays = workingDaysIn({
-            startDate: r.startDate,
-            endDate: r.endDate,
-            holidays: holidaysFor(r.employee.branchId),
-          }).length;
+          const workingDays = leaveRequestWorkingDays(r, holidays, leaveCfg);
           return buildLeaveRowVM(r, {
             attachmentUrl: resolveAttachment(r.attachmentUrl),
             workingDays,
@@ -235,11 +229,7 @@ export default async function AdminLeaveInboxPage({
                   label: r.status,
                   key: 'neutral' as StatusKey,
                 };
-                const wd = workingDaysIn({
-                  startDate: r.startDate,
-                  endDate: r.endDate,
-                  holidays: holidaysFor(r.employee.branchId),
-                });
+                const wd = leaveRequestWorkingDays(r, holidays, leaveCfg);
                 const attachment = resolveAttachment(r.attachmentUrl);
                 return (
                   <li key={r.id} className="px-5 py-4">
@@ -266,7 +256,7 @@ export default async function AdminLeaveInboxPage({
                         </p>
                         <p className="mt-0.5 text-ink-3">
                           {formatLeaveRange(r.startDate, r.endDate)} •{' '}
-                          {leaveDurationLabel(r.unit, wd.length, leaveCfg, r.startTime, r.endTime)}
+                          {leaveDurationLabel(r.unit, wd, leaveCfg, r.startTime, r.endTime)}
                         </p>
                         <p className="mt-0.5 text-[10px] text-ink-4">
                           ส่งเมื่อ {formatLeaveDateTime(r.createdAt)}

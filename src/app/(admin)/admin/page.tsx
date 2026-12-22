@@ -164,10 +164,7 @@ export default async function AdminHomePage() {
     ...checkedInTodayRows.map((r) => r.employeeId),
     ...onLeaveTodayRows.map((r) => r.employeeId),
   ]);
-  // Closed for everyone only on a company holiday (or Sunday). A branch-only
-  // closure takes that branch's staff out of "expected today" below instead.
   const companyHoliday = todayHoliday && isCompanyHoliday(todayHoliday) ? todayHoliday : null;
-  const closedToday = isClosedDay(today, companyHoliday !== null);
 
   // Schedule-aware "expected today" set: employees whose WorkSchedule (or the
   // company default) makes today a working day — so a Mon/Wed/Fri worker isn't
@@ -184,6 +181,9 @@ export default async function AdminHomePage() {
       )
       .map((e) => e.id),
   );
+  // Closed on a company holiday, or on a Sunday when nobody is scheduled. A
+  // branch-only closure only takes that branch's staff out of the set above.
+  const closedToday = isClosedDay(today, companyHoliday !== null) && scheduledTodayIds.size === 0;
   // "ยังไม่มา" = scheduled-today employees who aren't already busy (checked-in/leave).
   const notCheckedInCount = [...scheduledTodayIds].filter((id) => !busyToday.has(id)).length;
   // KPI denominator = everyone expected today = scheduled ∪ actually-checked-in

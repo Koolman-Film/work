@@ -10,6 +10,7 @@ describe('workingDaysIn', () => {
       startDate: d('2026-04-29'),
       endDate: d('2026-04-29'),
       holidays: [],
+      workDows: null,
     });
     expect(out).toHaveLength(1);
     expect(out[0]?.toISOString().slice(0, 10)).toBe('2026-04-29');
@@ -21,6 +22,7 @@ describe('workingDaysIn', () => {
         startDate: d('2026-04-30'),
         endDate: d('2026-04-29'),
         holidays: [],
+        workDows: null,
       }),
     ).toEqual([]);
   });
@@ -32,6 +34,7 @@ describe('workingDaysIn', () => {
       startDate: d('2026-04-25'), // Saturday
       endDate: d('2026-04-28'), // Tuesday
       holidays: [],
+      workDows: null,
     });
     expect(out.map((x) => x.toISOString().slice(0, 10))).toEqual([
       '2026-04-25',
@@ -47,6 +50,7 @@ describe('workingDaysIn', () => {
       startDate: d('2026-04-13'),
       endDate: d('2026-04-15'), // Wednesday
       holidays: [d('2026-04-13')],
+      workDows: null,
     });
     expect(out.map((x) => x.toISOString().slice(0, 10))).toEqual(['2026-04-14', '2026-04-15']);
   });
@@ -60,6 +64,7 @@ describe('workingDaysIn', () => {
       startDate: d('2026-04-20'),
       endDate: d('2026-05-02'),
       holidays: [],
+      workDows: null,
     });
     expect(out).toHaveLength(12);
     // First and last should be the boundary dates.
@@ -75,6 +80,7 @@ describe('workingDaysIn', () => {
       startDate: d('2026-04-25'),
       endDate: d('2026-04-27'),
       holidays: [d('2026-04-26')],
+      workDows: null,
     });
     expect(out).toHaveLength(2);
   });
@@ -165,6 +171,7 @@ describe('workingDaysIn with substitutes', () => {
       startDate: d('2026-01-05'),
       endDate: d('2026-01-09'),
       holidays,
+      workDows: null,
     });
     expect(out).toHaveLength(4); // Mon (sub), Tue, Wed, Thu, Fri → 4 working
     expect(out.map((x) => x.toISOString().slice(0, 10))).toEqual([
@@ -173,5 +180,43 @@ describe('workingDaysIn with substitutes', () => {
       '2026-01-08',
       '2026-01-09',
     ]);
+  });
+});
+
+describe('workingDaysIn — follows the employee schedule', () => {
+  const ymds = (
+    startDate: string,
+    endDate: string,
+    workDows: number[] | null,
+    holidays = [] as Date[],
+  ) =>
+    workingDaysIn({ startDate: d(startDate), endDate: d(endDate), holidays, workDows }).map((x) =>
+      x.toISOString().slice(0, 10),
+    );
+
+  // 2026-04-20 is a Monday, 2026-04-26 a Sunday.
+  it('a Mon/Wed/Fri worker taking the whole week is charged 3 days, not 6', () => {
+    expect(ymds('2026-04-20', '2026-04-26', [1, 3, 5])).toEqual([
+      '2026-04-20',
+      '2026-04-22',
+      '2026-04-24',
+    ]);
+  });
+
+  it('a Tue–Sun worker is charged for Sunday and not for Monday', () => {
+    const out = ymds('2026-04-20', '2026-04-26', [2, 3, 4, 5, 6, 0]);
+    expect(out).toHaveLength(6);
+    expect(out).toContain('2026-04-26');
+    expect(out).not.toContain('2026-04-20');
+  });
+
+  it('a holiday on a scheduled day is still not charged', () => {
+    expect(ymds('2026-04-20', '2026-04-26', [1, 3, 5], [d('2026-04-22')])).toHaveLength(2);
+  });
+
+  it('Mon–Sat, no schedule, and an empty schedule all count the same', () => {
+    const monSat = ymds('2026-04-20', '2026-05-10', [1, 2, 3, 4, 5, 6]);
+    expect(ymds('2026-04-20', '2026-05-10', null)).toEqual(monSat);
+    expect(ymds('2026-04-20', '2026-05-10', [])).toEqual(monSat);
   });
 });

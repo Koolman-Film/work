@@ -253,7 +253,7 @@
         "Hourly": "按小时"
       },
       "preview": "预计：",
-      "previewNoSunday": "（不含周日）",
+      "previewDaysOff": "（不含您的休息日）",
       "previewAdminNote": "* 管理员将在审批时重新计算含节假日的天数",
       "exceedsBlock": "超出剩余额度——该请假类型不允许超额，因此无法提交此申请",
       "exceedsDeduct": "超出额度 {over}——若获批准，将从工资中扣除约 {amount}",

@@ -125,11 +125,6 @@ export async function getTodayAttendance(): Promise<LiveBoardData> {
     }),
   ]);
 
-  // The whole board is "closed" only on a company holiday (or Sunday). A
-  // branch-only closure takes just that branch's staff off the expected list
-  // below, via `scheduledToday`.
-  const closed = isClosedDay(today, !!holiday && isCompanyHoliday(holiday));
-
   // One batched signing call for every photo on the board. Because this runs
   // on every fetch — including the client's 30s poll — URLs are re-signed
   // before their TTL can lapse, so the board never shows expired images.
@@ -162,6 +157,13 @@ export async function getTodayAttendance(): Promise<LiveBoardData> {
     // this badge from ever disagreeing with the employees-list banner.
     hasSchedule: e.workScheduleId !== null,
   }));
+
+  // The whole board is "closed" on a company holiday, or on a Sunday when
+  // nobody here is scheduled. A branch-only closure takes just that branch's
+  // staff off the expected list, via `scheduledToday`.
+  const closed =
+    isClosedDay(today, !!holiday && isCompanyHoliday(holiday)) &&
+    !roster.some((r) => r.scheduledToday);
 
   // "Busy" = anyone with a CheckIn (the displayed rows) or an OnLeave today.
   // Derived from the same rows we render, so the checked-in list and the

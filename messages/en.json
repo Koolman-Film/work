@@ -298,7 +298,7 @@
         "Hourly": "Hourly"
       },
       "preview": "Estimate:",
-      "previewNoSunday": "(Sundays excluded)",
+      "previewDaysOff": "(your days off excluded)",
       "previewAdminNote": "* Admin will recalculate including holidays at approval",
       "exceedsBlock": "Exceeds your remaining balance — this leave type can't exceed the quota, so this request can't be submitted.",
       "exceedsDeduct": "Exceeds balance by {over} — if approved, about {amount} will be deducted from your pay",

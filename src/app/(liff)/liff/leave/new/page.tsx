@@ -17,6 +17,7 @@ import { getLeaveConfig } from '@/lib/leave/leave-config';
 import { localizedLeaveTypeName } from '@/lib/leave/localized-name';
 import { perMinuteRate } from '@/lib/leave/over-quota';
 import { standardDayMinutes } from '@/lib/leave/units';
+import { loadWorkDows } from '@/lib/leave/work-dows';
 import { LeaveNewForm } from './leave-new-form';
 
 export default async function NewLeavePage() {
@@ -105,6 +106,7 @@ export default async function NewLeavePage() {
       remainingByType={remainingByType}
       ratePerMinute={ratePerMinute}
       holidayYmds={holidayYmds}
+      workDows={await loadWorkDows(employee.workScheduleId)}
     />
   );
 }

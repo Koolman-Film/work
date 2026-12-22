@@ -3,6 +3,7 @@ import 'server-only';
 
 import type { StatusKey } from '@/components/ui/status-badge';
 import { overQuotaPreview } from '@/lib/leave/approval-preview';
+import { LEAVE_DAYS_EMPLOYEE_SELECT } from '@/lib/leave/request-working-days';
 import {
   formatDaysHours,
   type LeaveUnit,
@@ -34,14 +35,15 @@ export const LEAVE_SELECT = {
   deductedInPayrollId: true,
   waivedOverQuotaMinutes: true,
   waiveReason: true,
+  chargedMinutes: true,
   leaveType: { select: { name: true, isPaid: true, overQuotaPolicy: true } },
   employee: {
     select: {
       firstName: true,
       lastName: true,
       nickname: true,
-      // Home branch — which branch-only holidays count for this request.
-      branchId: true,
+      // Home branch (its holidays) + schedule: which days count as leave.
+      ...LEAVE_DAYS_EMPLOYEE_SELECT,
       branch: { select: { name: true } },
       department: { select: { name: true } },
     },
