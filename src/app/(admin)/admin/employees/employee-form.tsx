@@ -43,8 +43,6 @@ type Initial = {
   bankAccountNumber: string | null;
   bankAccountName: string | null;
   nationalId: string | null;
-  photoKey: string | null;
-  photoUrl: string | null; // signed URL for preview
 };
 
 type Props =
@@ -76,6 +74,9 @@ type Props =
       /** Unused in edit mode — never preselect a schedule for an existing employee. */
       defaultWorkScheduleId: string | null;
     };
+
+/** Lets controls outside the <form> (the edit page's photo) submit with it. */
+export const EMPLOYEE_FORM_ID = 'employee-form';
 
 const selectClasses = cn(
   'block w-full rounded-md border border-line-strong bg-surface px-3 py-2 text-sm',
@@ -114,7 +115,7 @@ export function EmployeeForm({
 
   return (
     <div className="space-y-6">
-      <form id="employee-form" action={action} className="space-y-6">
+      <form id={EMPLOYEE_FORM_ID} action={action} className="space-y-6">
         {error && (
           <p role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger-deep">
             {error}
@@ -132,17 +133,20 @@ export function EmployeeForm({
                 <CardTitle>ข้อมูลพนักงาน</CardTitle>
               </CardHeader>
               <CardBody className="space-y-5">
-                <FormField
-                  label="รูปพนักงาน"
-                  htmlFor="employee-photo-file"
-                  hint="ไม่บังคับ — รองรับ JPG/PNG"
-                >
-                  <PhotoField
-                    employeeId={employeeId ?? null}
-                    initialKey={initial?.photoKey ?? null}
-                    initialUrl={initial?.photoUrl ?? null}
-                  />
-                </FormField>
+                {/* On edit the photo sits in the page's ProfileHeader instead. */}
+                {isCreate && (
+                  <FormField
+                    label="รูปพนักงาน"
+                    htmlFor="employee-photo-file"
+                    hint="ไม่บังคับ — รองรับ JPG/PNG"
+                  >
+                    <PhotoField
+                      employeeId={employeeId ?? null}
+                      initialKey={null}
+                      initialUrl={null}
+                    />
+                  </FormField>
+                )}
                 <FormField
                   label="คำนำหน้าชื่อ"
                   htmlFor="titlePrefix"

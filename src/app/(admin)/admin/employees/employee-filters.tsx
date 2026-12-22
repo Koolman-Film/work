@@ -20,10 +20,15 @@
  * than ?q=ตงค์&branchId=&departmentId=&status=).
  */
 
+import { LayoutGrid, List } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef } from 'react';
 import { SearchSelect } from '@/components/ui/search-select';
+import { cn } from '@/lib/utils';
+
+/** `cards` shows large photos and is the default, so it never appears in the URL. */
+export type EmployeeView = 'cards' | 'list';
 
 type Option = { id: string; name: string };
 
@@ -34,6 +39,9 @@ type Props = {
     departmentId: string;
     status: string;
   };
+  view: EmployeeView;
+  /** The current page of the list in each view, filters kept. */
+  viewHref: Record<EmployeeView, string>;
   branches: readonly Option[];
   departments: readonly Option[];
   /** Total count of rows matching the *current* filter (server-computed). */
@@ -47,7 +55,14 @@ const STATUS_OPTIONS = [
   { value: 'archived', label: 'พ้นสภาพ' },
 ] as const;
 
-export function EmployeeFilters({ initial, branches, departments, matchedCount }: Props) {
+export function EmployeeFilters({
+  initial,
+  view,
+  viewHref,
+  branches,
+  departments,
+  matchedCount,
+}: Props) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -73,6 +88,7 @@ export function EmployeeFilters({ initial, branches, departments, matchedCount }
 
   return (
     <form ref={formRef} onSubmit={handleSubmit} className="mb-4 space-y-3">
+      {view === 'list' && <input type="hidden" name="view" value="list" />}
       <div className="flex flex-wrap items-center gap-2">
         {/* Search box — submits on Enter */}
         <div className="min-w-[240px] flex-1">
@@ -122,20 +138,49 @@ export function EmployeeFilters({ initial, branches, departments, matchedCount }
       {/* Result count + clear button — only render the clear link when
           something is actually filtered, to avoid visual noise. */}
       <div className="flex items-center justify-between text-xs text-ink-3">
-        <span>
-          พบ <strong className="font-semibold text-ink-1 tabular-nums">{matchedCount}</strong> คน
-          {hasAnyFilter && ' (กรองแล้ว)'}
-        </span>
-        {hasAnyFilter && (
-          <Link
-            href="/admin/employees"
-            className="font-medium text-primary-700 hover:text-primary-800"
-          >
-            ✕ ล้างทั้งหมด
-          </Link>
-        )}
+        <div className="flex items-center gap-3">
+          <span>
+            พบ <strong className="font-semibold text-ink-1 tabular-nums">{matchedCount}</strong> คน
+            {hasAnyFilter && ' (กรองแล้ว)'}
+          </span>
+          {hasAnyFilter && (
+            <Link
+              href={view === 'list' ? '/admin/employees?view=list' : '/admin/employees'}
+              className="font-medium text-primary-700 hover:text-primary-800"
+            >
+              ✕ ล้างทั้งหมด
+            </Link>
+          )}
+        </div>
+        <ViewSwitch view={view} hrefs={viewHref} />
       </div>
     </form>
+  );
+}
+
+const VIEWS = [
+  { key: 'cards', label: 'รูปใหญ่', Icon: LayoutGrid },
+  { key: 'list', label: 'รายการ', Icon: List },
+] as const;
+
+function ViewSwitch({ view, hrefs }: { view: EmployeeView; hrefs: Record<EmployeeView, string> }) {
+  return (
+    <nav aria-label="มุมมอง" className="flex rounded-lg border border-line-strong bg-surface p-0.5">
+      {VIEWS.map(({ key, label, Icon }) => (
+        <Link
+          key={key}
+          href={hrefs[key]}
+          aria-current={view === key ? 'true' : undefined}
+          className={cn(
+            'inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium',
+            view === key ? 'bg-primary-50 text-primary-700' : 'text-ink-3 hover:text-ink-1',
+          )}
+        >
+          <Icon size={14} aria-hidden={true} />
+          {label}
+        </Link>
+      ))}
+    </nav>
   );
 }
 
