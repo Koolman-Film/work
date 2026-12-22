@@ -17,7 +17,7 @@ import {
 } from './correct-type-core';
 import { getLeaveConfig } from './leave-config';
 import { perMinuteRate, type ReplayEntitlement } from './over-quota';
-import { penaltyMinutesBy } from './penalty-minutes';
+import { spentMinutesBy } from './penalty-minutes';
 import { standardDayMinutes } from './units';
 
 export type CorrectionPreview =
@@ -151,7 +151,7 @@ async function loadCorrectionContext(
       },
       select: { grantedMinutes: true, carryoverMinutes: true, adjustmentMinutes: true },
     }),
-    penaltyMinutesBy([req.employeeId], year),
+    spentMinutesBy([req.employeeId], year),
   ]);
 
   const toRipple = (r: (typeof oldRows)[number]): RippleRequest => ({

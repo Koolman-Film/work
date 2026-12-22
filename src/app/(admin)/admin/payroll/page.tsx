@@ -198,6 +198,7 @@ export default async function PayrollRunPage({ searchParams }: { searchParams: S
     incomeBase: r.incomeBase.toFixed(2),
     incomeAllowance: r.incomeAllowance.toFixed(2),
     incomeOt: r.incomeOt.toFixed(2),
+    incomeLeavePayout: r.incomeLeavePayout.toFixed(2),
     incomeOther: r.incomeOther.toFixed(2),
     deductSso: r.deductSso.toFixed(2),
     deductAttendance: r.deductAttendance.toFixed(2),
@@ -225,6 +226,7 @@ export default async function PayrollRunPage({ searchParams }: { searchParams: S
           r.incomeBase.toFixed(2) !== f.incomeBase.toFixed(2) ||
           r.incomeAllowance.toFixed(2) !== f.incomeAllowance.toFixed(2) ||
           r.incomeOt.toFixed(2) !== f.incomeOt.toFixed(2) ||
+          r.incomeLeavePayout.toFixed(2) !== f.incomeLeavePayout.toFixed(2) ||
           r.incomeOther.toFixed(2) !== f.incomeOther.toFixed(2) ||
           r.deductSso.toFixed(2) !== f.deductSso.toFixed(2) ||
           r.deductAdvance.toFixed(2) !== f.deductAdvance.toFixed(2) ||

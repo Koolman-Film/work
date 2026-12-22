@@ -235,6 +235,8 @@ export type CalcInput = {
   firstMonthDaysOff?: number;
   /** Approved OT dated inside this employee's own pay period. Omit → none. */
   overtime?: readonly OvertimeForPayroll[];
+  /** Unused leave paid out this month (leave-payout.ts). Omit → none. */
+  leavePayouts?: readonly { amount: string | number | Decimal }[];
   /**
    * Earnings/deductions applicable to this month. Omit for none — both
    * incomeOther and deductOther will be 0.
@@ -289,6 +291,8 @@ export type PayrollDraft = {
   incomeAllowance: Decimal;
   /** Approved OT for the period. Outside the SSO base: OT is not ค่าจ้าง. */
   incomeOt: Decimal;
+  /** Unused leave paid out. Outside the SSO base, like OT. */
+  incomeLeavePayout: Decimal;
   incomeOther: Decimal;
 
   deductSso: Decimal;
@@ -480,6 +484,9 @@ export function calcPayroll(input: CalcInput): PayrollDraft {
   const incomeOt = sumDec((input.overtime ?? []).map((o) => ({ value: o.amount }))).toDecimalPlaces(
     2,
   );
+  const incomeLeavePayout = sumDec(
+    (input.leavePayouts ?? []).map((p) => ({ value: p.amount })),
+  ).toDecimalPlaces(2);
   const incomeAllowance = toDec(input.employee.allowanceAmount).toDecimalPlaces(2);
   const adjustments = input.adjustments ?? [];
   const incomeOther = sumDec(
@@ -600,6 +607,7 @@ export function calcPayroll(input: CalcInput): PayrollDraft {
   const netPay = incomeBase
     .plus(incomeAllowance)
     .plus(incomeOt)
+    .plus(incomeLeavePayout)
     .plus(incomeOther)
     .minus(deductSso)
     .minus(deductAdvance)
@@ -662,6 +670,7 @@ export function calcPayroll(input: CalcInput): PayrollDraft {
     incomeBase: incomeBase.toDecimalPlaces(2),
     incomeAllowance,
     incomeOt,
+    incomeLeavePayout,
     incomeOther,
     deductSso,
     deductAdvance,

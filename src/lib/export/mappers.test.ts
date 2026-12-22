@@ -88,6 +88,7 @@ describe('leaveTable', () => {
       byType: { t1: { usedMinutes: 420, overQuotaMinutes: 60, deductAmount: 100 } },
       remainingByType: { t1: 840 },
       penaltyByType: { t1: 420 },
+      paidOutByType: {},
     },
   ];
   // 420 min/day: morning 09:00-12:00 (180 min) + afternoon 13:00-17:00 (240 min)
@@ -114,6 +115,12 @@ describe('leaveTable', () => {
     expect(r['t1:over']).toBe('1 ชม. (฿100.00)');
     expect(r['t1:penalty']).toBe('1 วัน');
   });
+  it('adds a paid-out column only when a type was paid out', () => {
+    const paid = rows.map((r) => ({ ...r, paidOutByType: { t1: 840 } }));
+    const t2 = leaveTable(paid, types, cfg, period, 2026);
+    expect(t2.columns.at(-1)?.label).toBe('ลาป่วย — จ่ายคืนเป็นเงิน');
+    expect(t2.rows[0]?.['t1:paidOut']).toBe('2 วัน');
+  });
   it('renders unlimited remaining, empty over, and empty penalty as placeholders', () => {
     const t2 = leaveTable(
       [
@@ -123,6 +130,7 @@ describe('leaveTable', () => {
           byType: { t1: { usedMinutes: 0, overQuotaMinutes: 0, deductAmount: 0 } },
           remainingByType: {},
           penaltyByType: {},
+          paidOutByType: {},
         },
       ],
       types,

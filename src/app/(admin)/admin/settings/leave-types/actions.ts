@@ -53,6 +53,10 @@ const Schema = z.object({
     .literal('on')
     .optional()
     .transform((v) => v === 'on'),
+  payoutUnused: z
+    .literal('on')
+    .optional()
+    .transform((v) => v === 'on'),
 });
 
 /** Collect optional per-locale name inputs (name_en, name_my, …) into the
@@ -80,6 +84,7 @@ function readForm(formData: FormData) {
     allowHalfDay: formData.get('allowHalfDay') ?? undefined,
     allowHourly: formData.get('allowHourly') ?? undefined,
     penaltySettlementAllowed: formData.get('penaltySettlementAllowed') ?? undefined,
+    payoutUnused: formData.get('payoutUnused') ?? undefined,
   });
 }
 
@@ -103,6 +108,7 @@ type ParsedData = {
   allowHalfDay: boolean;
   allowHourly: boolean;
   penaltySettlementAllowed: boolean;
+  payoutUnused: boolean;
 };
 
 function normalize(
@@ -120,6 +126,7 @@ function normalize(
     allowHalfDay: parsed.allowHalfDay ?? false,
     allowHourly: parsed.allowHourly ?? false,
     penaltySettlementAllowed: parsed.penaltySettlementAllowed ?? false,
+    payoutUnused: parsed.payoutUnused ?? false,
   };
 }
 
@@ -208,6 +215,7 @@ export async function updateLeaveType(id: string, formData: FormData) {
         allowHalfDay: before.allowHalfDay,
         allowHourly: before.allowHourly,
         penaltySettlementAllowed: before.penaltySettlementAllowed,
+        payoutUnused: before.payoutUnused,
       },
       after: data,
       metadata: { source: 'admin-ui' },

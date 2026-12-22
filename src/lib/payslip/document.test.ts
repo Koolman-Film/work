@@ -17,6 +17,7 @@ const base: NormalizedPayslipInput = {
     incomeAllowance: 0,
     incomeAllowanceLabel: null,
     incomeOt: 0,
+    incomeLeavePayout: 0,
     incomeOther: 0,
     deductSso: 750,
     deductAdvance: 0,
@@ -312,6 +313,7 @@ describe('assemblePayslipDocument — letterhead passthrough', () => {
       incomeAllowance: 0,
       incomeAllowanceLabel: null,
       incomeOt: 0,
+      incomeLeavePayout: 0,
       incomeOther: 0,
       deductSso: 0,
       deductAdvance: 0,
@@ -353,6 +355,25 @@ describe('assemblePayslipDocument — OT', () => {
     });
     expect(doc.income.lines).toContainEqual(
       expect.objectContaining({ key: 'ot', labelKey: 'income.ot', amount: 562.5 }),
+    );
+    expect(doc.income.total - doc.deduct.total).toBe(doc.net);
+  });
+
+  it('shows paid-out leave as its own line, naming the type and the days', () => {
+    const doc = assemblePayslipDocument({
+      ...base,
+      buckets: { ...base.buckets, incomeLeavePayout: 1400, netPay: base.buckets.netPay + 1400 },
+      leavePayouts: [
+        { leaveType: { name: 'ลาพักร้อน', nameByLocale: null }, days: 3.5, amount: 1400 },
+      ],
+    });
+    expect(doc.income.lines).toContainEqual(
+      expect.objectContaining({
+        labelKey: 'income.leavePayout',
+        vars: { days: 3.5 },
+        leaveType: { name: 'ลาพักร้อน', nameByLocale: null },
+        amount: 1400,
+      }),
     );
     expect(doc.income.total - doc.deduct.total).toBe(doc.net);
   });

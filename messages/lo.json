@@ -197,7 +197,8 @@
       "remaining": "ເຫຼືອ {d}",
       "penaltySettled": "ຫັກເປັນຄ່າປັບ {d}",
       "unlimited": "ບໍ່ຈຳກັດ",
-      "deducted": "ຫັກເງິນ {amount}"
+      "deducted": "ຫັກເງິນ {amount}",
+      "paidOut": "ຈ່າຍຄືນເປັນເງິນ {d}"
     },
     "advance": {
       "title": "ເບີກເງິນ",
@@ -507,6 +508,7 @@
       "base": "ເງິນເດືອນພື້ນຖານ",
       "allowance": "ເງິນຊ່ວຍເຫຼືອພິເສດ",
       "ot": "ຄ່າລ່ວງເວລາ (OT)",
+      "leavePayout": "ຈ່າຍຄືນ{leaveType}ທີ່ເຫຼືອ {days} ວັນ",
       "other": "ເງິນເພີ່ມອື່ນໆ",
       "total": "ລວມລາຍຮັບ"
     },

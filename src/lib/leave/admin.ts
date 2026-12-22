@@ -42,7 +42,7 @@ import { HOLIDAY_SCOPE_SELECT, holidayDatesForBranch } from './holiday-scope';
 import { getLeaveConfig } from './leave-config';
 import { asNameByLocale } from './localized-name';
 import { deductionForOverQuota, overQuotaMinutesFor, perMinuteRate } from './over-quota';
-import { penaltyMinutes } from './penalty-minutes';
+import { spentMinutes } from './penalty-minutes';
 import {
   type DurationParts,
   formatDaysHours,
@@ -382,8 +382,8 @@ export async function approveLeaveRequest(input: Input): Promise<ApproveResult> 
       // takes ONLY this lock, never the payroll month lock (see the
       // stranded-settlement guard above for why that guard deliberately does
       // NOT take `lockPayrollMonth` either), so it cannot form a cycle with
-      // `setPenaltySettlement` (month, then this) or `publishPayroll` (month
-      // only).
+      // `setPenaltySettlement` or `publishPayroll` (both month, then this;
+      // publish only when December pays out unused leave).
       await lockEntitlement(tx, req.employeeId, req.leaveTypeId, year);
       const std = standardDayMinutes(cfg);
       const ent = await tx.leaveEntitlement.findUnique({
@@ -398,7 +398,7 @@ export async function approveLeaveRequest(input: Input): Promise<ApproveResult> 
       });
       const granted = resolveGrantedMinutes(req.leaveType.annualQuota, ent, std);
       const used = await usedMinutes(req.employeeId, req.leaveTypeId, year, tx);
-      const penalty = await penaltyMinutes(req.employeeId, req.leaveTypeId, year, tx);
+      const penalty = await spentMinutes(req.employeeId, req.leaveTypeId, year, tx);
       const remaining = remainingMinutes(
         {
           grantedMinutes: granted,

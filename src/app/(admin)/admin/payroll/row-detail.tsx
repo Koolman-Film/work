@@ -21,6 +21,7 @@ export type FrozenSlipVM = {
   incomeBase: string;
   incomeAllowance: string;
   incomeOt: string;
+  incomeLeavePayout: string;
   incomeOther: string;
   deductSso: string;
   deductAttendance: string;
@@ -276,6 +277,14 @@ export function RowDetail({
                   {detail.incomeOt !== '0.00' && (
                     <Line label="ค่าล่วงเวลา (OT)" value={`+${detail.incomeOt}`} />
                   )}
+                  {detail.leavePayouts.map((p) => (
+                    <Line
+                      key={p.leaveTypeName}
+                      label={`จ่ายคืน${p.leaveTypeName}คงเหลือ`}
+                      formula={`${p.days} วัน × ${p.perDay}`}
+                      value={`+${p.amount}`}
+                    />
+                  ))}
                   {detail.adjustments
                     .filter((a) => a.kind === 'Income')
                     .map((a, idx) => (
@@ -384,6 +393,9 @@ export function RowDetail({
                   )}
                   {frozen.incomeOt !== '0.00' && (
                     <Line label="ค่าล่วงเวลา (OT)" value={`+${frozen.incomeOt}`} />
+                  )}
+                  {frozen.incomeLeavePayout !== '0.00' && (
+                    <Line label="จ่ายคืนวันลาคงเหลือ" value={`+${frozen.incomeLeavePayout}`} />
                   )}
                   {frozen.incomeOther !== '0.00' && (
                     <Line label="เงินเพิ่ม" value={`+${frozen.incomeOther}`} />

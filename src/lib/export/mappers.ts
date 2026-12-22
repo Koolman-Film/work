@@ -80,6 +80,8 @@ export function leaveTable(
   period: ReportPeriod,
   year: number,
 ): ExportTable {
+  // Only once something was paid out, so the file is unchanged for everyone else.
+  const paidOut = (t: { id: string }) => rows.some((r) => (r.paidOutByType[t.id] ?? 0) > 0);
   const columns = [
     { key: 'name', label: 'พนักงาน' },
     ...types.flatMap((t) => [
@@ -95,6 +97,9 @@ export function leaveTable(
       // redefining an existing column's meaning would silently break
       // whoever already consumes this export.
       { key: `${t.id}:penalty`, label: `${t.name} — หักเป็นค่าปรับ`, align: 'right' as const },
+      ...(paidOut(t)
+        ? [{ key: `${t.id}:paidOut`, label: `${t.name} — จ่ายคืนเป็นเงิน`, align: 'right' as const }]
+        : []),
     ]),
   ];
   return {
@@ -118,6 +123,8 @@ export function leaveTable(
             ? `${formatDaysHours(cell.overQuotaMinutes, cfg)} (${formatTHB2(cell.deductAmount)})`
             : '—';
         out[`${t.id}:penalty`] = penalty > 0 ? formatDaysHours(penalty, cfg) : '—';
+        const paid = r.paidOutByType[t.id] ?? 0;
+        out[`${t.id}:paidOut`] = paid > 0 ? formatDaysHours(paid, cfg) : '—';
       }
       return out;
     }),

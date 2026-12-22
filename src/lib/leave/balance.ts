@@ -1,6 +1,6 @@
 import { prisma } from '@/lib/db/prisma';
 import { getLeaveConfig } from './leave-config';
-import { penaltyMinutes, penaltyMinutesBy } from './penalty-minutes';
+import { paidOutMinutesBy, penaltyMinutes, spentMinutes, spentMinutesBy } from './penalty-minutes';
 import { standardDayMinutes } from './units';
 
 /** Transaction client compatible with both the extended `prisma` client and a
@@ -14,6 +14,8 @@ export type EntitlementForBalance = {
 };
 
 /** Remaining minutes = (granted) + carryover + adjustment − used − penalty.
+ *  `penalty` is everything spent other than by taking leave: pass
+ *  `spentMinutes`, which also counts days paid out as money.
  *  Returns null when granted is null (unlimited — no cap, no warning).
  *  May be negative.
  *
@@ -86,6 +88,8 @@ export type EntitlementRow = {
    *  instead of leaving it unexplained. Presentation only; does not change
    *  the remainingMinutes computation below. */
   penaltyMinutes: number;
+  /** Minutes paid out as money at year end. Separate for the same reason. */
+  paidOutMinutes: number;
   remainingMinutes: number | null;
 };
 
@@ -196,10 +200,12 @@ export async function getOrSeedEntitlements(
     },
   });
 
+  const paidOut = await paidOutMinutesBy([employeeId], year);
   const rows: EntitlementRow[] = [];
   for (const e of ents) {
     const used = await usedMinutes(employeeId, e.leaveTypeId, year);
     const penalty = await penaltyMinutes(employeeId, e.leaveTypeId, year);
+    const paid = paidOut.get(`${employeeId}:${e.leaveTypeId}`) ?? 0;
     rows.push({
       leaveTypeId: e.leaveTypeId,
       leaveTypeName: e.leaveType.name,
@@ -209,7 +215,8 @@ export async function getOrSeedEntitlements(
       note: e.note,
       usedMinutes: used,
       penaltyMinutes: penalty,
-      remainingMinutes: remainingMinutes(e, used, penalty),
+      paidOutMinutes: paid,
+      remainingMinutes: remainingMinutes(e, used, penalty + paid),
     });
   }
   return rows;
@@ -221,11 +228,12 @@ export async function getOrSeedEntitlements(
 export async function remainingByTypeForEmployees(
   employeeIds: readonly string[],
   year: number,
+  db: TxClient = prisma,
 ): Promise<Record<string, Record<string, number | null>>> {
   if (employeeIds.length === 0) return {};
 
   const std = standardDayMinutes(await getLeaveConfig());
-  const activeTypes = await prisma.leaveType.findMany({
+  const activeTypes = await db.leaveType.findMany({
     where: { archivedAt: null },
     select: { id: true, annualQuota: true },
   });
@@ -241,7 +249,7 @@ export async function remainingByTypeForEmployees(
   // (rather than folding into `activeTypes`' own filter) because these ids
   // need their own `leaveType.findMany` for `annualQuota` — `activeTypes`'
   // `archivedAt: null` filter would otherwise exclude them.
-  const settledByEmployee = await settledLeaveTypeIds(employeeIds, year);
+  const settledByEmployee = await settledLeaveTypeIds(employeeIds, year, db);
   const archivedIdsNeeded = new Set<string>();
   for (const settledIds of settledByEmployee.values()) {
     for (const id of settledIds) {
@@ -250,14 +258,14 @@ export async function remainingByTypeForEmployees(
   }
   const archivedTypesStillNeeded =
     archivedIdsNeeded.size > 0
-      ? await prisma.leaveType.findMany({
+      ? await db.leaveType.findMany({
           where: { id: { in: [...archivedIdsNeeded] } },
           select: { id: true, annualQuota: true },
         })
       : [];
   const archivedTypesById = new Map(archivedTypesStillNeeded.map((t) => [t.id, t]));
 
-  const ents = await prisma.leaveEntitlement.findMany({
+  const ents = await db.leaveEntitlement.findMany({
     where: { employeeId: { in: [...employeeIds] }, periodYear: year },
     select: {
       employeeId: true,
@@ -272,7 +280,7 @@ export async function remainingByTypeForEmployees(
   const nextJan1 = new Date(Date.UTC(year + 1, 0, 1));
   // NOTE: groupBy bypasses the soft-delete Prisma extension — the explicit
   // deletedAt: null filter below is load-bearing (not just defence-in-depth).
-  const usedRows = await prisma.leaveRequest.groupBy({
+  const usedRows = await db.leaveRequest.groupBy({
     by: ['employeeId', 'leaveTypeId'],
     where: {
       employeeId: { in: [...employeeIds] },
@@ -295,7 +303,7 @@ export async function remainingByTypeForEmployees(
     entBy.set(`${e.employeeId}:${e.leaveTypeId}`, e);
   }
 
-  const penaltyBy = await penaltyMinutesBy(employeeIds, year);
+  const spentBy = await spentMinutesBy(employeeIds, year, db);
 
   function remainingFor(
     empId: string,
@@ -304,7 +312,7 @@ export async function remainingByTypeForEmployees(
     const ent = entBy.get(`${empId}:${t.id}`) ?? null;
     const granted = resolveGrantedMinutes(t.annualQuota, ent, std);
     const used = usedBy.get(`${empId}:${t.id}`) ?? 0;
-    const penalty = penaltyBy.get(`${empId}:${t.id}`) ?? 0;
+    const penalty = spentBy.get(`${empId}:${t.id}`) ?? 0;
     return remainingMinutes(
       {
         grantedMinutes: granted,
@@ -359,7 +367,18 @@ export async function lockEntitlement(
   leaveTypeId: string,
   year: number,
 ): Promise<void> {
-  await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`${employeeId}:${leaveTypeId}:${year}`}))`;
+  await lockEntitlements(db, [{ employeeId, leaveTypeId, year }]);
+}
+
+/** `lockEntitlement` for many balances at once. Taken in sorted order, so two
+ *  callers locking overlapping sets cannot deadlock on each other. */
+export async function lockEntitlements(
+  db: TxClient,
+  balances: readonly { employeeId: string; leaveTypeId: string; year: number }[],
+): Promise<void> {
+  if (balances.length === 0) return;
+  const keys = balances.map((b) => `${b.employeeId}:${b.leaveTypeId}:${b.year}`).sort();
+  await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(k)) FROM unnest(${keys}::text[]) AS k`;
 }
 
 /** Read-only remaining-per-type for the LIFF form. Does NOT seed rows (an
@@ -403,7 +422,7 @@ export async function remainingByTypeForEmployee(
     const ent = entByType.get(t.id) ?? null;
     const granted = resolveGrantedMinutes(t.annualQuota, ent, std);
     const used = await usedMinutes(employeeId, t.id, year, db);
-    const penalty = await penaltyMinutes(employeeId, t.id, year, db);
+    const penalty = await spentMinutes(employeeId, t.id, year, db);
     out[t.id] = remainingMinutes(
       {
         grantedMinutes: granted,
