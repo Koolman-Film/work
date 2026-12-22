@@ -4,9 +4,12 @@ import { prisma } from '@/lib/db/prisma';
 import {
   advanceDetail,
   advanceReport,
+  attendanceDays,
   attendanceReport,
+  leaveDays,
   leaveDetail,
   leaveReport,
+  reportPeople,
 } from '@/lib/reports/queries';
 
 /**
@@ -145,6 +148,125 @@ describe('advanceReport', () => {
     const onlyB1 = await advanceReport(PERIOD, { branchId: b1.id }, 'all');
     expect(onlyB1).toHaveLength(1);
     expect(onlyB1[0]?.employeeId).toBe(a.id);
+  });
+});
+
+describe('per-day entries behind the report screens', () => {
+  const add = (employeeId: string, type: 'Late' | 'EarlyLeave' | 'Absent', d: number, m?: number) =>
+    prisma.attendance.create({
+      data: {
+        employeeId,
+        date: day(d),
+        type,
+        source: 'Manual',
+        durationMinutes: m ?? null,
+        createdById: uid(),
+      },
+    });
+
+  it('attendanceDays adds up to exactly what attendanceReport totals', async () => {
+    const emp = await makeEmployee({});
+    await add(emp.id, 'Late', 1, 30);
+    await add(emp.id, 'Late', 30, 15); // both edges of the period are included
+    await add(emp.id, 'EarlyLeave', 7, 20);
+    await add(emp.id, 'Absent', 8);
+    const voided = await add(emp.id, 'Late', 9, 99);
+    await prisma.attendance.update({ where: { id: voided.id }, data: { deletedAt: new Date() } });
+    for (const status of ['Approved', 'Rejected'] as const) {
+      await prisma.overtimeEntry.create({
+        data: {
+          employeeId: emp.id,
+          date: day(status === 'Approved' ? 10 : 11),
+          minutes: 90,
+          rateType: 'PerHourAmount',
+          ratePerHour: new Prisma.Decimal(50),
+          computedAmount: new Prisma.Decimal(75),
+          status,
+          createdById: uid(),
+        },
+      });
+    }
+
+    const [row] = await attendanceReport(PERIOD, {}, 'all');
+    const items = await attendanceDays(PERIOD, {}, 'all');
+    const of = (k: string) => items.filter((i) => i.kind === k);
+    const minutes = (k: string) => of(k).reduce((a, i) => a + i.minutes, 0);
+    expect(items.map((i) => i.date)).toEqual([
+      '2026-06-01',
+      '2026-06-07',
+      '2026-06-08',
+      '2026-06-10',
+      '2026-06-30',
+    ]);
+    expect({
+      lateCount: of('Late').length,
+      lateMinutes: minutes('Late'),
+      earlyCount: of('EarlyLeave').length,
+      earlyMinutes: minutes('EarlyLeave'),
+      absentDays: of('Absent').length,
+      otMinutes: minutes('OT'),
+    }).toEqual({
+      lateCount: row?.lateCount,
+      lateMinutes: row?.lateMinutes,
+      earlyCount: row?.earlyCount,
+      earlyMinutes: row?.earlyMinutes,
+      absentDays: row?.absentDays,
+      otMinutes: row?.otMinutes,
+    });
+  });
+
+  it('leaveDays includes leave that began before the period, one item per day off', async () => {
+    const emp = await makeEmployee({});
+    const type = await prisma.leaveType.create({ data: { name: `Leave-${uid()}` } });
+    const request = await prisma.leaveRequest.create({
+      data: {
+        employeeId: emp.id,
+        leaveTypeId: type.id,
+        startDate: new Date(Date.UTC(2026, 4, 30)),
+        endDate: day(2),
+        status: 'Approved',
+        reason: 'test',
+      },
+    });
+    for (const date of [new Date(Date.UTC(2026, 4, 30)), day(1), day(2)]) {
+      await prisma.attendance.create({
+        data: {
+          employeeId: emp.id,
+          date,
+          type: 'OnLeave',
+          source: 'Manual',
+          leaveRequestId: request.id,
+          createdById: uid(),
+        },
+      });
+    }
+    const days = await leaveDays(PERIOD, {}, 'all');
+    expect(days.map((d) => d.date)).toEqual(['2026-06-01', '2026-06-02']);
+    expect(days[0]).toMatchObject({
+      employeeId: emp.id,
+      requestId: request.id,
+      leaveTypeName: type.name,
+      startDate: '2026-05-30',
+      endDate: '2026-06-02',
+    });
+  });
+
+  it('never returns people or entries outside the permitted branches', async () => {
+    const mine = await makeBranch();
+    const other = await makeBranch();
+    const a = await makeEmployee({ branchId: mine.id });
+    const b = await makeEmployee({ branchId: other.id });
+    await add(a.id, 'Late', 5, 10);
+    await add(b.id, 'Late', 5, 10);
+    // Even when the hidden branch is asked for by id.
+    for (const filter of [{}, { branchId: other.id }]) {
+      const expected = filter.branchId ? [] : [a.id];
+      const people = await reportPeople(filter, [mine.id]);
+      const items = await attendanceDays(PERIOD, filter, [mine.id]);
+      expect(people.map((p) => p.id)).toEqual(expected);
+      expect(items.map((i) => i.employeeId)).toEqual(expected);
+      expect(await leaveDays(PERIOD, filter, [mine.id])).toEqual([]);
+    }
   });
 });
 

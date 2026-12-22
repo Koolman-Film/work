@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { cn } from '@/lib/utils';
 
 const TABS = [
   { href: '/admin/reports/attendance', label: 'ลงเวลา' },
@@ -9,32 +10,31 @@ const TABS = [
   { href: '/admin/reports/advance', label: 'เบิกเงิน' },
 ];
 
-/**
- * Horizontal sub-nav for the Reports cluster — pill per report, styled like
- * AttendanceTabs. Client component so the shared layout can highlight the
- * active tab via usePathname (the layout itself stays a Server Component).
- */
+/** Tab strip for the three reports. The month and filters ride along, so
+ *  switching tabs keeps looking at the same people over the same days. */
 export function ReportTabs() {
   const pathname = usePathname();
+  const qs = useSearchParams().toString();
   return (
-    <div className="mb-4 flex flex-wrap items-center gap-2">
+    <nav aria-label="รายงาน" className="mb-4 flex gap-6 border-b border-line">
       {TABS.map((t) => {
         const active = pathname.startsWith(t.href);
         return (
           <Link
             key={t.href}
-            href={t.href}
+            href={qs ? `${t.href}?${qs}` : t.href}
             aria-current={active ? 'page' : undefined}
-            className={
+            className={cn(
+              '-mb-px border-b-2 px-0.5 py-2.5 text-[15px] transition',
               active
-                ? 'inline-flex items-center gap-1.5 rounded-lg bg-primary-50 px-3 py-1.5 text-xs font-semibold text-primary-700 ring-1 ring-primary-200'
-                : 'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-ink-4 transition hover:bg-surface-hover hover:text-ink-2'
-            }
+                ? 'border-primary-500 font-semibold text-primary-700'
+                : 'border-transparent font-medium text-ink-3 hover:border-line-strong hover:text-ink-1',
+            )}
           >
             {t.label}
           </Link>
         );
       })}
-    </div>
+    </nav>
   );
 }
