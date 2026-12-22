@@ -242,7 +242,8 @@
       "remaining": "{d} left",
       "penaltySettled": "{d} deducted as penalty",
       "unlimited": "Unlimited",
-      "deducted": "{amount} deducted"
+      "deducted": "{amount} deducted",
+      "paidOut": "{d} paid out"
     },
     "advance": {
       "title": "Advances",
@@ -552,6 +553,7 @@
       "base": "Base salary",
       "allowance": "Special allowance",
       "ot": "Overtime (OT)",
+      "leavePayout": "Unused leave paid out · {leaveType}, {days, plural, one {# day} other {# days}}",
       "other": "Other earnings",
       "total": "Total earnings"
     },

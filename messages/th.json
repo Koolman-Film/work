@@ -242,7 +242,8 @@
       "remaining": "คงเหลือ {d}",
       "penaltySettled": "หักเป็นค่าปรับ {d}",
       "unlimited": "ไม่จำกัด",
-      "deducted": "หักเงิน {amount}"
+      "deducted": "หักเงิน {amount}",
+      "paidOut": "จ่ายคืนเป็นเงิน {d}"
     },
     "advance": {
       "title": "เบิกเงิน",
@@ -552,6 +553,7 @@
       "base": "เงินเดือนพื้นฐาน",
       "allowance": "เงินพิเศษ",
       "ot": "ค่าล่วงเวลา (OT)",
+      "leavePayout": "จ่ายคืน{leaveType}คงเหลือ {days} วัน",
       "other": "เงินเพิ่มอื่นๆ",
       "total": "รวมรายได้"
     },

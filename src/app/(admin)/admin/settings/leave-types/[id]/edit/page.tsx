@@ -34,6 +34,7 @@ export default async function EditLeaveTypePage({
       allowHalfDay: true,
       allowHourly: true,
       penaltySettlementAllowed: true,
+      payoutUnused: true,
     },
   });
   if (!row || row.archivedAt) notFound();
@@ -66,6 +67,7 @@ export default async function EditLeaveTypePage({
             allowHalfDay: row.allowHalfDay,
             allowHourly: row.allowHourly,
             penaltySettlementAllowed: row.penaltySettlementAllowed,
+            payoutUnused: row.payoutUnused,
           }}
           error={error ? decodeURIComponent(error) : null}
           extraActions={

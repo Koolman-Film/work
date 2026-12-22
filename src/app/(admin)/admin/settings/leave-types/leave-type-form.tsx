@@ -15,6 +15,7 @@ type Initial = {
   allowHalfDay: boolean;
   allowHourly: boolean;
   penaltySettlementAllowed: boolean;
+  payoutUnused: boolean;
 };
 
 type Props =
@@ -200,6 +201,22 @@ export function LeaveTypeForm({ mode, action, initial, error, extraActions }: Pr
                 <span className="font-medium">ใช้จ่ายค่าปรับได้</span>
                 <span className="block text-sm text-ink-2">
                   อนุญาตให้แอดมินหักสิทธิลาประเภทนี้แทนการหักเงิน เมื่อพนักงานขาดงานหรือมาสาย
+                </span>
+              </span>
+            </label>
+
+            <label className="flex items-start gap-2">
+              <input
+                type="checkbox"
+                name="payoutUnused"
+                defaultChecked={initial?.payoutUnused ?? false}
+                className="mt-1"
+              />
+              <span>
+                <span className="font-medium">จ่ายคืนวันลาที่เหลือเป็นเงิน</span>
+                <span className="block text-sm text-ink-2">
+                  จ่ายวันลาที่เหลือของปีนั้นในสลิปเดือนธันวาคม ตามอัตราเงินเดือนต่อวัน ให้พนักงานที่ยังทำงานอยู่
+                  เมื่อเผยแพร่สลิปแล้ววันลาที่จ่ายคืนจะใช้ลาไม่ได้อีก จึงควรอนุมัติหรือปฏิเสธคำขอลาที่ค้างอยู่ให้ครบก่อนเผยแพร่
                 </span>
               </span>
             </label>

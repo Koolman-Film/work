@@ -197,7 +197,8 @@
       "remaining": "នៅសល់ {d}",
       "penaltySettled": "កាត់ជាទណ្ឌកម្ម {d}",
       "unlimited": "គ្មានកំណត់",
-      "deducted": "កាត់ប្រាក់ {amount}"
+      "deducted": "កាត់ប្រាក់ {amount}",
+      "paidOut": "បានទូទាត់ជាប្រាក់ {d}"
     },
     "advance": {
       "title": "បើកប្រាក់មុន",
@@ -507,6 +508,7 @@
       "base": "ប្រាក់ខែគោល",
       "allowance": "ប្រាក់ឧបត្ថម្ភពិសេស",
       "ot": "ប្រាក់ថែមម៉ោង (OT)",
+      "leavePayout": "ទូទាត់ {leaveType} ដែលនៅសល់ {days} ថ្ងៃ",
       "other": "ចំណូលផ្សេងទៀត",
       "total": "ចំណូលសរុប"
     },

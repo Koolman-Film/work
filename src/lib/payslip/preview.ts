@@ -71,6 +71,7 @@ export async function buildPreviewPayslipDocument(
       ...raw.buckets,
       incomeAllowanceLabel: raw.employee.allowanceLabel,
     },
+    leavePayouts: raw.leavePayouts,
     incomeAdjustments: raw.incomeAdjustments,
     deductAdjustments: raw.deductAdjustments,
     advanceCount: raw.advanceCount,

@@ -197,7 +197,8 @@
       "remaining": "剩余 {d}",
       "penaltySettled": "已作罚款扣除 {d}",
       "unlimited": "不限",
-      "deducted": "扣款 {amount}"
+      "deducted": "扣款 {amount}",
+      "paidOut": "已折现 {d}"
     },
     "advance": {
       "title": "借支",
@@ -507,6 +508,7 @@
       "base": "基本工资",
       "allowance": "特殊津贴",
       "ot": "加班费 (OT)",
+      "leavePayout": "未休假折现 · {leaveType} {days} 天",
       "other": "其他收入",
       "total": "收入合计"
     },

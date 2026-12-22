@@ -567,6 +567,7 @@ model Employee {
   leaveEntitlements   LeaveEntitlement[]
   overtimeEntries     OvertimeEntry[]
   cashAdvances        CashAdvance[]
+  leavePayouts        LeavePayout[]
   payrolls            Payroll[]
   recurringDeductions RecurringDeduction[]
   payrollAdjustments  PayrollAdjustment[]
@@ -665,6 +666,30 @@ model LeaveType {
   /// mistakes do not cost the same, so the default protects against the worse
   /// one. Seeded true for ลากิจ and ลาพักร้อน only.
   penaltySettlementAllowed Boolean @default(false)
+
+  /// Pay what is left of this type at year end on the December payslip (see
+  /// src/lib/payroll/leave-payout.ts). Off by default: it pays out money.
+  payoutUnused Boolean       @default(false)
+  payouts      LeavePayout[]
+}
+
+/// Unused leave paid as money, written when the payslip is published. Uses up
+/// the balance; the unique key stops the same year being paid twice.
+model LeavePayout {
+  id          String    @id @default(uuid()) @db.Uuid
+  payrollId   String    @db.Uuid
+  payroll     Payroll   @relation(fields: [payrollId], references: [id], onDelete: Cascade)
+  employeeId  String    @db.Uuid
+  employee    Employee  @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  leaveTypeId String    @db.Uuid
+  leaveType   LeaveType @relation(fields: [leaveTypeId], references: [id], onDelete: Restrict)
+  periodYear  Int
+  minutes     Int
+  amount      Decimal   @db.Decimal(12, 2)
+  createdAt   DateTime  @default(now())
+
+  @@unique([employeeId, leaveTypeId, periodYear])
+  @@index([payrollId])
 }
 
 /// Company-wide leave-unit configuration (singleton — read via findFirst()).
@@ -852,16 +877,19 @@ model Payroll {
   employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
   month      String // "2026-04" YYYY-MM
 
-  incomeBase      Decimal @db.Decimal(12, 2)
-  incomeOther     Decimal @default(0) @db.Decimal(12, 2)
+  incomeBase        Decimal       @db.Decimal(12, 2)
+  incomeOther       Decimal       @default(0) @db.Decimal(12, 2)
   /// Allowance frozen onto this payslip. Its own column rather than folded into
   /// incomeOther so the slip can show it as a named line. The AMOUNT is frozen
   /// here; the LABEL renders from Employee.allowanceLabel at read time, so
   /// renaming an allowance re-labels historical payslip VIEWS but never their
   /// money. Archived payslip PDFs are immutable and unaffected.
-  incomeAllowance Decimal @default(0) @db.Decimal(12, 2)
+  incomeAllowance   Decimal       @default(0) @db.Decimal(12, 2)
   /// Approved OvertimeEntry pay whose date falls in this row's pay period.
-  incomeOt        Decimal @default(0) @db.Decimal(12, 2)
+  incomeOt          Decimal       @default(0) @db.Decimal(12, 2)
+  /// Unused leave paid out (December only). Itemised in `leavePayouts`.
+  incomeLeavePayout Decimal       @default(0) @db.Decimal(12, 2)
+  leavePayouts      LeavePayout[]
 
   deductSso        Decimal @default(0) @db.Decimal(12, 2)
   deductAdvance    Decimal @default(0) @db.Decimal(12, 2)

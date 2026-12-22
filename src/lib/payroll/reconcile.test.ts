@@ -11,6 +11,7 @@ const zero: PayrollBreakdown = {
   incomeBase: 0,
   incomeAllowance: 0,
   incomeOt: 0,
+  incomeLeavePayout: 0,
   incomeOther: 0,
   deductSso: 0,
   deductAdvance: 0,

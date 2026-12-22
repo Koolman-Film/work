@@ -36,7 +36,7 @@ vi.mock('@/lib/db/prisma', () => {
   };
   return { prisma: client, prismaRaw: client };
 });
-vi.mock('./penalty-minutes', () => ({ penaltyMinutesBy: vi.fn().mockResolvedValue(new Map()) }));
+vi.mock('./penalty-minutes', () => ({ spentMinutesBy: vi.fn().mockResolvedValue(new Map()) }));
 
 import { correctLeaveType, previewLeaveTypeCorrection } from './correct-type';
 

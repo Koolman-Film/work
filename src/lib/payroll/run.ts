@@ -41,6 +41,7 @@ import {
 } from './calc';
 import { loadCutoffRules } from './cutoff-load';
 import { firstMonthDaysOff } from './first-month';
+import { type LeavePayoutLine, loadLeavePayouts, lockPayoutBalances } from './leave-payout';
 import { lockPayrollMonth, withMonthLockRetry } from './month-lock';
 import type { PenaltyKindKey, SettlementDays } from './penalty-settlement';
 import { loadSettlementsForMonth, type MonthSettlement } from './penalty-settlement-load';
@@ -399,6 +400,7 @@ async function gatherAndCalc(db: Tx | typeof prisma, month: string, employeeId?:
   // each draft entry (not just fed into calc) so payslip assembly downstream
   // can also read `leaveTypeNames` for display.
   const settlements = await loadSettlementsForMonth(month, db);
+  const payoutsByEmp = await loadLeavePayouts(db, month, employees, config.workingDaysPerMonth);
 
   const drafts: Array<{
     draft: PayrollDraft;
@@ -413,6 +415,7 @@ async function gatherAndCalc(db: Tx | typeof prisma, month: string, employeeId?:
     }>;
     appliedRecurring: Array<{ id: string; monthsRemaining: number }>;
     settlement: MonthSettlement | undefined;
+    leavePayouts: LeavePayoutLine[];
     /** Inclusive last day (YYYY-MM-DD) of this employee's own window. */
     periodEnd: string;
   }> = [];
@@ -422,6 +425,7 @@ async function gatherAndCalc(db: Tx | typeof prisma, month: string, employeeId?:
     const empAdvances = advByEmp.get(emp.id) ?? [];
     const empRecurring = recByEmp.get(emp.id) ?? [];
     const empSweep = liveSweepableByEmp.get(emp.id) ?? [];
+    const empPayouts = payoutsByEmp.get(emp.id) ?? [];
     // The SQL range pre-filter is correct on its own; the in-memory check
     // is defense-in-depth + the single source of truth for the rule.
     const empAdjustments = (adjByEmp.get(emp.id) ?? []).filter((a) =>
@@ -459,6 +463,7 @@ async function gatherAndCalc(db: Tx | typeof prisma, month: string, employeeId?:
           from: prorationFrom,
         }),
         overtime: (otByEmp.get(emp.id) ?? []).map((o) => ({ amount: o.computedAmount.toString() })),
+        leavePayouts: empPayouts,
         adjustments: empAdjustments.map(
           (a): AdjustmentForPayroll => ({ kind: a.kind, amount: a.amount.toString() }),
         ),
@@ -488,6 +493,7 @@ async function gatherAndCalc(db: Tx | typeof prisma, month: string, employeeId?:
           monthsRemaining: r.monthsRemaining,
         })),
         settlement: settlements.get(emp.id),
+        leavePayouts: empPayouts,
         periodEnd: windowOf(emp.id).end.toISOString().slice(0, 10),
       });
     } catch (err) {
@@ -547,6 +553,7 @@ function draftValues(draft: PayrollDraft) {
     incomeBase: new Prisma.Decimal(draft.incomeBase.toFixed(2)),
     incomeAllowance: new Prisma.Decimal(draft.incomeAllowance.toFixed(2)),
     incomeOt: new Prisma.Decimal(draft.incomeOt.toFixed(2)),
+    incomeLeavePayout: new Prisma.Decimal(draft.incomeLeavePayout.toFixed(2)),
     incomeOther: new Prisma.Decimal(draft.incomeOther.toFixed(2)),
     deductSso: new Prisma.Decimal(draft.deductSso.toFixed(2)),
     deductAdvance: new Prisma.Decimal(draft.deductAdvance.toFixed(2)),
@@ -602,12 +609,11 @@ export async function previewPayrollDrafts(month: string): Promise<Map<string, P
  *      is what keeps a regression from being catastrophic if (1) is ever
  *      weakened.
  *
- * Deadlock: safe. This takes ONLY the month lock — same single-key shape as
- * `publishPayroll`, which also takes only the month lock. Neither this
- * function nor `publishPayroll` ever also holds the leave-entitlement lock
- * (`lockEntitlement`, leave/balance.ts) that `setPenaltySettlement` and
- * `approveLeaveRequest` use, so there is no second lock for an ordering
- * cycle to form around.
+ * Deadlock: safe. This takes ONLY the month lock. `publishPayroll` takes the
+ * month lock and then, in December when unused leave is paid out, the
+ * leave-entitlement locks (`lockEntitlements`, leave/balance.ts) — the same
+ * order as `setPenaltySettlement`. The month lock never blocks and
+ * `approveLeaveRequest` holds only one entitlement lock, so no cycle can form.
  *
  * Transaction timeout: explicit `timeout`/`maxWait` below, NOT the Prisma
  * default (5s timeout / 2s maxWait). `lockPayrollMonth` is non-blocking
@@ -913,6 +919,8 @@ export async function publishPayroll(
               busy: true as const,
             };
 
+          // Before the balances are read, for the same reason as the month lock.
+          await lockPayoutBalances(tx, month, opts?.employeeId);
           const { drafts, skipped } = await gatherAndCalc(tx, month, opts?.employeeId);
 
           // Read BEFORE the guard below, not after: the guard must only assess
@@ -1006,6 +1014,7 @@ export async function publishPayroll(
             sweptAdvanceIds,
             sweptLeaves,
             appliedRecurring,
+            leavePayouts,
           } of drafts) {
             if (blockedEmployeeIds.has(employee.id)) continue; // stranded — held back, left in Draft (see guard above)
             const row = existingByEmp.get(employee.id);
@@ -1054,6 +1063,19 @@ export async function publishPayroll(
                     : {}),
                   deductedAmountToDate: { increment: new Prisma.Decimal(l.deduct.toFixed(2)) },
                 },
+              });
+            }
+            // Uses the balance up. Unique per person, type and year.
+            if (leavePayouts.length > 0) {
+              await tx.leavePayout.createMany({
+                data: leavePayouts.map((p) => ({
+                  payrollId: saved.id,
+                  employeeId: employee.id,
+                  leaveTypeId: p.leaveTypeId,
+                  periodYear: Number(month.slice(0, 4)),
+                  minutes: p.minutes,
+                  amount: new Prisma.Decimal(p.amount.toFixed(2)),
+                })),
               });
             }
             for (const rec of appliedRecurring) {
@@ -1177,6 +1199,7 @@ export type PayrollRowDetail = {
   firstMonth: { daysOff: number; perDay: string; fullBase: string } | null;
   incomeAllowance: string;
   incomeOt: string;
+  leavePayouts: { leaveTypeName: string; days: number; perDay: string; amount: string }[];
   incomeOther: string;
   adjustments: { reason: string; kind: 'Income' | 'Deduction'; amount: string }[];
   deductSso: string;
@@ -1198,6 +1221,7 @@ export type PayrollRowDetailRaw = {
     incomeBase: number;
     incomeAllowance: number;
     incomeOt: number;
+    incomeLeavePayout: number;
     incomeOther: number;
     deductSso: number;
     deductAdvance: number;
@@ -1207,6 +1231,11 @@ export type PayrollRowDetailRaw = {
     deductOther: number;
     netPay: number;
   };
+  leavePayouts: {
+    leaveType: { name: string; nameByLocale: unknown };
+    days: number;
+    amount: number;
+  }[];
   incomeAdjustments: { id: string; reason: string; amount: number }[];
   deductAdjustments: { id: string; reason: string; amount: number }[];
   advanceCount: number;
@@ -1272,6 +1301,7 @@ export async function payrollRowDetailRaw(
       incomeBase: draft.incomeBase.toNumber(),
       incomeAllowance: draft.incomeAllowance.toNumber(),
       incomeOt: draft.incomeOt.toNumber(),
+      incomeLeavePayout: draft.incomeLeavePayout.toNumber(),
       incomeOther: draft.incomeOther.toNumber(),
       deductSso: draft.deductSso.toNumber(),
       deductAdvance: draft.deductAdvance.toNumber(),
@@ -1281,6 +1311,11 @@ export async function payrollRowDetailRaw(
       deductOther: draft.deductOther.toNumber(),
       netPay: draft.netPay.toNumber(),
     },
+    leavePayouts: entry.leavePayouts.map((p) => ({
+      leaveType: p.leaveType,
+      days: p.days,
+      amount: p.amount.toNumber(),
+    })),
     incomeAdjustments: mapAdj('Income'),
     deductAdjustments: mapAdj('Deduction'),
     advanceCount: entry.sweptAdvanceIds.length,
@@ -1346,6 +1381,12 @@ export async function payrollRowDetail(
       : null,
     incomeAllowance: money(draft.incomeAllowance),
     incomeOt: money(draft.incomeOt),
+    leavePayouts: entry.leavePayouts.map((p) => ({
+      leaveTypeName: p.leaveType.name,
+      days: p.days,
+      perDay: money(p.perDay),
+      amount: money(p.amount),
+    })),
     incomeOther: money(draft.incomeOther),
     adjustments,
     deductSso: money(draft.deductSso),

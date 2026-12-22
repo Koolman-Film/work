@@ -12,7 +12,7 @@ import { formatMoney, formatShortDate } from '@/lib/i18n/format';
 import { remainingByTypeForEmployee } from '@/lib/leave/balance';
 import { getLeaveConfig } from '@/lib/leave/leave-config';
 import { localizedLeaveTypeName } from '@/lib/leave/localized-name';
-import { penaltyMinutes } from '@/lib/leave/penalty-minutes';
+import { paidOutMinutesBy, penaltyMinutes } from '@/lib/leave/penalty-minutes';
 import { formatDurationParts, splitDaysHours } from '@/lib/leave/units';
 import { loadCutoffForEmployee } from '@/lib/payroll/cutoff-load';
 import { adjacentMonths, resolveReportPeriod } from '@/lib/reports/period';
@@ -121,6 +121,8 @@ export default async function LiffSummaryPage({
       types.map(async (tp) => [tp.id, await penaltyMinutes(employee.id, tp.id, year)] as const),
     ),
   );
+
+  const paidOutBy = await paidOutMinutesBy([employee.id], year);
 
   const fmtDur = (minutes: number) =>
     formatDurationParts(splitDaysHours(minutes, cfg), {
@@ -232,6 +234,7 @@ export default async function LiffSummaryPage({
             const rem = remaining[tp.id];
             const deduct = Number(used?._sum.deductAmount ?? 0);
             const penalty = penaltyByType.get(tp.id) ?? 0;
+            const paidOut = paidOutBy.get(`${employee.id}:${tp.id}`) ?? 0;
             return (
               <li key={tp.id} className="flex items-baseline justify-between gap-2 py-2 text-sm">
                 <span className="text-ink-2">
@@ -247,6 +250,11 @@ export default async function LiffSummaryPage({
                   {penalty > 0 && (
                     <span className="block text-[11px] text-amber-700">
                       {t('leave.penaltySettled', { d: fmtDur(penalty) })}
+                    </span>
+                  )}
+                  {paidOut > 0 && (
+                    <span className="block text-[11px] text-ink-3">
+                      {t('leave.paidOut', { d: fmtDur(paidOut) })}
                     </span>
                   )}
                   {deduct > 0 && (

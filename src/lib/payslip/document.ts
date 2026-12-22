@@ -3,6 +3,7 @@ import { perMinuteRate } from '@/lib/leave/over-quota';
 import { standardDayMinutes } from '@/lib/leave/units';
 import { adjustmentAppliesToMonth } from '@/lib/payroll/adjustments';
 import { loadCutoffForEmployee } from '@/lib/payroll/cutoff-load';
+import { payoutDays } from '@/lib/payroll/leave-payout';
 import {
   EMPTY_SETTLEMENT,
   type PenaltyKindKey,
@@ -36,6 +37,7 @@ export type NormalizedPayslipInput = {
     /** Custom label for the allowance line (Employee.allowanceLabel). Null → omit label override. */
     incomeAllowanceLabel: string | null;
     incomeOt: number;
+    incomeLeavePayout: number;
     incomeOther: number;
     deductSso: number;
     deductAdvance: number;
@@ -45,6 +47,12 @@ export type NormalizedPayslipInput = {
     deductOther: number;
     netPay: number;
   };
+  /** Unused leave paid out this month, one entry per leave type. */
+  leavePayouts?: readonly {
+    leaveType: { name: string; nameByLocale: unknown };
+    days: number;
+    amount: number;
+  }[];
   /** Income-kind adjustments that apply to this month, in display order. */
   incomeAdjustments: { id: string; reason: string; amount: number }[];
   /** Deduction-kind adjustments that apply to this month, in display order. */
@@ -94,6 +102,7 @@ export function assemblePayslipDocument(input: NormalizedPayslipInput): PayslipD
   const {
     meta,
     buckets,
+    leavePayouts = [],
     incomeAdjustments,
     deductAdjustments,
     advanceCount,
@@ -121,6 +130,16 @@ export function assemblePayslipDocument(input: NormalizedPayslipInput): PayslipD
   }
   if (buckets.incomeOt !== 0) {
     income.push({ key: 'ot', labelKey: 'income.ot', amount: buckets.incomeOt, detail: null });
+  }
+  for (const p of leavePayouts) {
+    income.push({
+      key: `leave-payout-${p.leaveType.name}`,
+      labelKey: 'income.leavePayout',
+      vars: { days: p.days },
+      leaveType: p.leaveType,
+      amount: p.amount,
+      detail: null,
+    });
   }
   const incomeAdjSum = incomeAdjustments.reduce((s, a) => s + a.amount, 0);
   if (incomeAdjustments.length > 0 && incomeAdjSum === buckets.incomeOther) {
@@ -257,7 +276,12 @@ export function assemblePayslipDocument(input: NormalizedPayslipInput): PayslipD
     meta,
     income: {
       lines: income,
-      total: buckets.incomeBase + buckets.incomeAllowance + buckets.incomeOt + buckets.incomeOther,
+      total:
+        buckets.incomeBase +
+        buckets.incomeAllowance +
+        buckets.incomeOt +
+        buckets.incomeLeavePayout +
+        buckets.incomeOther,
     },
     deduct: {
       lines: deduct,
@@ -279,6 +303,15 @@ export async function getPayslipDocument(
 ): Promise<PayslipDocument | null> {
   const payroll = await prisma.payroll.findFirst({
     where: { employeeId, month, status: { in: ['Published', 'Locked'] } },
+    include: {
+      leavePayouts: {
+        select: {
+          minutes: true,
+          amount: true,
+          leaveType: { select: { name: true, nameByLocale: true } },
+        },
+      },
+    },
   });
   if (!payroll) return null;
 
@@ -400,6 +433,7 @@ export async function getPayslipDocument(
       incomeAllowance: n(payroll.incomeAllowance),
       incomeAllowanceLabel: employee.allowanceLabel,
       incomeOt: n(payroll.incomeOt),
+      incomeLeavePayout: n(payroll.incomeLeavePayout),
       incomeOther: n(payroll.incomeOther),
       deductSso: n(payroll.deductSso),
       deductAdvance: n(payroll.deductAdvance),
@@ -409,6 +443,11 @@ export async function getPayslipDocument(
       deductOther: n(payroll.deductOther),
       netPay: n(payroll.netPay),
     },
+    leavePayouts: payroll.leavePayouts.map((p) => ({
+      leaveType: p.leaveType,
+      days: payoutDays(p.minutes, std),
+      amount: n(p.amount),
+    })),
     incomeAdjustments: incomeAdj.map((a) => ({ id: a.id, reason: a.reason, amount: n(a.amount) })),
     deductAdjustments: deductAdj.map((a) => ({ id: a.id, reason: a.reason, amount: n(a.amount) })),
     advanceCount: advances.length,

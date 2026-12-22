@@ -19,7 +19,7 @@
 import { prisma } from '@/lib/db/prisma';
 import { HOLIDAY_SCOPE_SELECT, holidayDatesForBranch } from './holiday-scope';
 import { perMinuteRate, replayOverQuota } from './over-quota';
-import { penaltyMinutesBy } from './penalty-minutes';
+import { spentMinutesBy } from './penalty-minutes';
 import { segmentFor, standardDayMinutes } from './units';
 import { workingDaysIn } from './working-days';
 
@@ -149,13 +149,13 @@ export async function computeLiveLeaveCharges(
   }
 
   // Bulk-fetch penalty-settled minutes per year (usually just one year), mirroring
-  // remainingByTypeForEmployees' use of penaltyMinutesBy — one groupBy query per
+  // remainingByTypeForEmployees' use of spentMinutesBy — one groupBy query per
   // distinct year instead of one query per employee:type:year group.
   const allEmployeeIds = [...new Set(rows.map((r) => r.employeeId))];
   const years = [...new Set(rows.map((r) => r.startDate.getUTCFullYear()))];
   const penaltyByYear = new Map<number, Map<string, number>>();
   for (const y of years) {
-    penaltyByYear.set(y, await penaltyMinutesBy(allEmployeeIds, y));
+    penaltyByYear.set(y, await spentMinutesBy(allEmployeeIds, y));
   }
 
   const out: LiveLeaveCharge[] = [];

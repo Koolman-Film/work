@@ -108,6 +108,11 @@ export async function EntitlementsSection({
                         หักเป็นค่าปรับ {formatDaysHours(r.penaltyMinutes, cfg)}
                       </div>
                     )}
+                    {r.paidOutMinutes > 0 && (
+                      <div className="text-xs font-normal text-ink-3">
+                        จ่ายคืนเป็นเงิน {formatDaysHours(r.paidOutMinutes, cfg)}
+                      </div>
+                    )}
                   </td>
                   <td className="px-2 font-medium tabular-nums">
                     {r.remainingMinutes == null ? (

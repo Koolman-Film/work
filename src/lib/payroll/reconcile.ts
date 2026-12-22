@@ -24,6 +24,7 @@ export const INCOME_COMPONENTS = [
   'incomeBase',
   'incomeAllowance',
   'incomeOt',
+  'incomeLeavePayout',
   'incomeOther',
 ] as const;
 

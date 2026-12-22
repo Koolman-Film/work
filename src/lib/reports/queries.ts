@@ -19,7 +19,7 @@ import { advanceBalanceFor } from '@/lib/advance/available';
 import { employeeBranchScope, type PermittedBranches } from '@/lib/auth/branch-scope';
 import { prisma } from '@/lib/db/prisma';
 import { remainingByTypeForEmployees } from '@/lib/leave/balance';
-import { penaltyMinutesBy } from '@/lib/leave/penalty-minutes';
+import { paidOutMinutesBy, penaltyMinutesBy } from '@/lib/leave/penalty-minutes';
 import { computeLiveLeaveCharges } from '@/lib/leave/recompute';
 
 const utc = (ymd: string) => new Date(`${ymd}T00:00:00.000Z`);
@@ -197,6 +197,8 @@ export type LeaveReportRow = {
    *  showing both used and remaining can display the gap instead of leaving
    *  it unexplained. Presentation only. */
   penaltyByType: Record<string, number>;
+  /** Minutes of each type paid out as money at year end. */
+  paidOutByType: Record<string, number>;
 };
 
 /**
@@ -261,10 +263,12 @@ export async function leaveReport(
 
   const remainingAll = await remainingByTypeForEmployees(ids, year);
   const penaltyAll = await penaltyMinutesBy(ids, year);
+  const paidOutAll = await paidOutMinutesBy(ids, year);
   const empty: LeaveReportCell = { usedMinutes: 0, overQuotaMinutes: 0, deductAmount: 0 };
   const rows: LeaveReportRow[] = employees.map((e) => {
     const byType: Record<string, LeaveReportCell> = {};
     const penaltyByType: Record<string, number> = {};
+    const paidOutByType: Record<string, number> = {};
     for (const t of types) {
       const key = `${e.id}:${t.id}`;
       const base = cellBy.get(key) ?? empty;
@@ -279,6 +283,7 @@ export async function leaveReport(
         byType[t.id] = base;
       }
       penaltyByType[t.id] = penaltyAll.get(key) ?? 0;
+      paidOutByType[t.id] = paidOutAll.get(key) ?? 0;
     }
     return {
       employeeId: e.id,
@@ -286,6 +291,7 @@ export async function leaveReport(
       byType,
       remainingByType: remainingAll[e.id] ?? {},
       penaltyByType,
+      paidOutByType,
     };
   });
   return { rows, types: types.map((t) => ({ id: t.id, name: t.name })) };

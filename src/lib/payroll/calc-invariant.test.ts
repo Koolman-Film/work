@@ -55,6 +55,7 @@ function baseInput(overrides: Partial<CalcInput> = {}): CalcInput {
 /** Every shape that moves money, so no component is left at 0 across the suite. */
 const CASES: { name: string; input: CalcInput }[] = [
   { name: 'approved OT', input: baseInput({ overtime: [{ amount: '562.50' }] }) },
+  { name: 'leave payout', input: baseInput({ leavePayouts: [{ amount: '1250.25' }] }) },
   { name: 'first month', input: baseInput({ firstMonthDaysOff: 7 }) },
   { name: 'clean month', input: baseInput() },
   {
