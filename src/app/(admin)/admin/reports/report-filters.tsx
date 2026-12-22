@@ -1,20 +1,14 @@
 'use client';
 
 /**
- * Branch + department filter bar for the report tabs and the payroll run page,
- * plus an optional name search (reports) and account-group dropdown (payroll).
+ * Branch + department filter bar for the payroll run page, plus its account-group
+ * dropdown. (The report tabs have their own toolbar — report-toolbar.tsx.)
  * URL-driven, no local state — same rationale as employees/employee-filters.tsx
  * (shareable / bookmarkable / server re-renders straight from searchParams).
  *
- * Path-agnostic via usePathname(), so one component serves every report tab
- * and /admin/payroll. The active period (`m` / `from` / `to`) is preserved
- * across every navigation, so picking a branch never resets the month. The
- * account-group dropdown renders only when `accountingGroups` is passed, so the
- * report tabs stay two-filter and only payroll gets the group split.
- *
- * Submit behaviour matches the employee filter bar: dropdowns auto-submit on
- * change; the search box submits on Enter; "ล้างตัวกรอง" clears every filter
- * (branch / department / group / q) while keeping the period.
+ * The active month is preserved across every navigation, so picking a branch
+ * never resets it. Dropdowns auto-submit on change; "ล้างตัวกรอง" clears every
+ * filter while keeping the month.
  */
 
 import Link from 'next/link';
@@ -29,16 +23,11 @@ type Props = {
   period: { m?: string; from?: string; to?: string };
   branchId: string;
   departmentId: string;
-  q: string;
   branches: readonly Option[];
   departments: readonly Option[];
-  /** Render the name-search box (reports yes, payroll no). */
-  showSearch?: boolean;
-  /** Active accounting-group id. Only meaningful when `accountingGroups` is
-   *  passed (payroll only) — omit and the group dropdown is not rendered. */
+  /** Active accounting-group id. Only meaningful with `accountingGroups`. */
   accountingGroupId?: string;
-  /** Accounting groups for the payroll page's group filter. When undefined the
-   *  dropdown is hidden, so the report tabs stay two-filter. */
+  /** Omit to hide the group dropdown. */
   accountingGroups?: readonly Option[];
 };
 
@@ -46,10 +35,8 @@ export function ReportFilters({
   period,
   branchId,
   departmentId,
-  q,
   branches,
   departments,
-  showSearch = true,
   accountingGroupId = '',
   accountingGroups,
 }: Props) {
@@ -83,7 +70,7 @@ export function ReportFilters({
     return qs ? `${pathname}?${qs}` : pathname;
   })();
 
-  const hasFilter = branchId !== '' || departmentId !== '' || q !== '' || accountingGroupId !== '';
+  const hasFilter = branchId !== '' || departmentId !== '' || accountingGroupId !== '';
 
   return (
     <form ref={formRef} onSubmit={handleSubmit} className="flex flex-wrap items-center gap-2">
@@ -108,15 +95,6 @@ export function ReportFilters({
           ariaLabel="กรองตามกลุ่มบัญชี"
           onChange={() => formRef.current?.requestSubmit()}
           options={[{ id: '', name: 'กลุ่มบัญชีทั้งหมด' }, ...accountingGroups]}
-        />
-      )}
-      {showSearch && (
-        <input
-          type="search"
-          name="q"
-          defaultValue={q}
-          placeholder="ค้นหาชื่อพนักงาน…"
-          className="w-44 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100 sm:w-56"
         />
       )}
       {hasFilter && (

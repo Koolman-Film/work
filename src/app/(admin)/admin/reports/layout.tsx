@@ -1,7 +1,7 @@
 /**
  * Reports layout — permission gate (report.read) + shared PageHeader +
- * the ลงเวลา / วันลา / เบิกเงิน tab strip. Pages render only their own
- * period picker + table.
+ * the ลงเวลา / วันลา / เบิกเงิน tab strip. Pages render their own toolbar,
+ * summary, chart and list.
  */
 
 import { PageHeader } from '@/components/ui/page-header';
@@ -12,12 +12,8 @@ import { ReportTabs } from './tabs';
 export default async function ReportsLayout({ children }: { children: React.ReactNode }) {
   await requirePermission('report.read');
   return (
-    <div className="p-4">
-      <PageHeader
-        breadcrumb="รายงาน"
-        title="รายงาน"
-        subtitle="สรุปการลงเวลา วันลา และการเบิกเงิน — เลือกเดือนหรือกำหนดช่วงเอง"
-      />
+    <div className="mx-auto max-w-6xl p-4">
+      <PageHeader title="รายงาน" />
       <ReportTabs />
       <SectionFade>{children}</SectionFade>
     </div>

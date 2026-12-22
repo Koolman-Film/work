@@ -53,6 +53,12 @@ describe('formatDaysHours', () => {
     expect(formatDaysHours(630, CFG)).toBe('1 วัน 3 ชม. 30 น.'); // 420 + 210
   });
 
+  it('marks an overdrawn balance as negative instead of a positive remainder', () => {
+    expect(formatDaysHours(-240, CFG)).toBe('-4 ชม.');
+    expect(formatDaysHours(-420, CFG)).toBe('-1 วัน');
+    expect(formatDaysHours(-600, CFG)).toBe('-1 วัน 3 ชม.');
+  });
+
   it('renders multiple whole days', () => {
     expect(formatDaysHours(840, CFG)).toBe('2 วัน'); // 420 * 2
     expect(formatDaysHours(1020, CFG)).toBe('2 วัน 3 ชม.'); // 840 + 180

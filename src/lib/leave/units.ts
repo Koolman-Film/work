@@ -94,9 +94,12 @@ const THAI_UNIT_LABELS: DurationUnitLabels = {
  * Worker-facing surfaces use splitDaysHours + formatDurationParts with
  * locale-aware labels instead.
  *
- * @param minutes Non-negative integer count of minutes.
+ * A negative count (an overdrawn balance) gets a leading minus. Splitting it
+ * directly would round the days down and print a positive remainder: 4 hours
+ * over came out as "3 ชม." left.
  */
 export function formatDaysHours(minutes: number, cfg: LeaveUnitConfig): string {
+  if (minutes < 0) return `-${formatDaysHours(-minutes, cfg)}`;
   return formatDurationParts(splitDaysHours(minutes, cfg), THAI_UNIT_LABELS);
 }
 

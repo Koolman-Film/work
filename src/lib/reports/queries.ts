@@ -408,3 +408,164 @@ export async function advanceDetail(
   }
   return out;
 }
+
+// ── Per-day facts and people, for the report screens ──────────────────────
+// The totals above stay the single source for every number that must tie out
+// with payroll and the downloaded files. These add what the screens need on
+// top: who each person is, and on which days things happened.
+
+export type ReportPerson = {
+  id: string;
+  /** Same display name as the report rows and files. */
+  name: string;
+  firstName: string;
+  lastName: string;
+  nickname: string | null;
+  photoKey: string | null;
+  branchId: string;
+  branch: string;
+  department: string | null;
+};
+
+export async function reportPeople(
+  filter: EmployeeFilter,
+  permitted: PermittedBranches,
+): Promise<ReportPerson[]> {
+  const employees = await prisma.employee.findMany({
+    where: employeeWhere(filter, permitted),
+    orderBy: [{ firstName: 'asc' }],
+    select: {
+      id: true,
+      firstName: true,
+      lastName: true,
+      nickname: true,
+      photoKey: true,
+      branchId: true,
+      branch: { select: { name: true } },
+      department: { select: { name: true } },
+    },
+  });
+  return employees.map((e) => ({
+    id: e.id,
+    name: displayName(e),
+    firstName: e.firstName,
+    lastName: e.lastName,
+    nickname: e.nickname,
+    photoKey: e.photoKey,
+    branchId: e.branchId,
+    branch: e.branch.name,
+    department: e.department?.name ?? null,
+  }));
+}
+
+export type AttendanceDayItem = {
+  id: string;
+  employeeId: string;
+  /** YYYY-MM-DD */
+  date: string;
+  kind: 'Late' | 'EarlyLeave' | 'Absent' | 'OT';
+  minutes: number;
+};
+
+/** The individual entries that `attendanceReport` adds up, oldest first. */
+export async function attendanceDays(
+  period: { from: string; to: string },
+  filter: EmployeeFilter,
+  permitted: PermittedBranches,
+): Promise<AttendanceDayItem[]> {
+  const employee = employeeWhere(filter, permitted);
+  const date = { gte: utc(period.from), lte: utc(period.to) };
+  const [att, ot] = await Promise.all([
+    prisma.attendance.findMany({
+      where: { employee, deletedAt: null, type: { in: ['Late', 'EarlyLeave', 'Absent'] }, date },
+      select: { id: true, employeeId: true, date: true, type: true, durationMinutes: true },
+    }),
+    prisma.overtimeEntry.findMany({
+      where: { employee, deletedAt: null, status: 'Approved', date },
+      select: { id: true, employeeId: true, date: true, minutes: true },
+    }),
+  ]);
+  const items: AttendanceDayItem[] = [
+    ...att.map((a) => ({
+      id: a.id,
+      employeeId: a.employeeId,
+      date: a.date.toISOString().slice(0, 10),
+      kind: a.type as 'Late' | 'EarlyLeave' | 'Absent',
+      minutes: a.durationMinutes ?? 0,
+    })),
+    ...ot.map((o) => ({
+      id: o.id,
+      employeeId: o.employeeId,
+      date: o.date.toISOString().slice(0, 10),
+      kind: 'OT' as const,
+      minutes: o.minutes,
+    })),
+  ];
+  return items.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+export type LeaveDayItem = {
+  employeeId: string;
+  /** YYYY-MM-DD */
+  date: string;
+  requestId: string | null;
+  leaveTypeName: string;
+  unit: string;
+  startTime: string | null;
+  endTime: string | null;
+  /** The whole request's range — may begin before the period. */
+  startDate: string;
+  endDate: string;
+};
+
+/**
+ * Who is actually away on each day of the period (approved leave only; weekly
+ * days off and holidays have no row). Unlike `leaveReport`, which counts a
+ * request wholly in the month it starts, this includes leave that began earlier
+ * and is still running — a long maternity leave, for example.
+ */
+export async function leaveDays(
+  period: { from: string; to: string },
+  filter: EmployeeFilter,
+  permitted: PermittedBranches,
+): Promise<LeaveDayItem[]> {
+  const rows = await prisma.attendance.findMany({
+    where: {
+      employee: employeeWhere(filter, permitted),
+      deletedAt: null,
+      type: 'OnLeave',
+      date: { gte: utc(period.from), lte: utc(period.to) },
+    },
+    orderBy: { date: 'asc' },
+    select: {
+      employeeId: true,
+      date: true,
+      leaveRequest: {
+        select: {
+          id: true,
+          startDate: true,
+          endDate: true,
+          unit: true,
+          startTime: true,
+          endTime: true,
+          leaveType: { select: { name: true } },
+        },
+      },
+    },
+  });
+  return rows.map((r) => {
+    const date = r.date.toISOString().slice(0, 10);
+    const req = r.leaveRequest;
+    return {
+      employeeId: r.employeeId,
+      date,
+      requestId: req?.id ?? null,
+      leaveTypeName: req?.leaveType.name ?? 'ลา',
+      unit: req?.unit ?? 'FullDay',
+      startTime: req?.startTime ?? null,
+      endTime: req?.endTime ?? null,
+      startDate: req?.startDate.toISOString().slice(0, 10) ?? date,
+      endDate: req?.endDate.toISOString().slice(0, 10) ?? date,
+    };
+  });
+}

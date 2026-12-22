@@ -480,10 +480,8 @@ export default async function PayrollRunPage({ searchParams }: { searchParams: S
           period={{ m: month }}
           branchId={branchId ?? ''}
           departmentId={departmentId ?? ''}
-          q=""
           branches={options.branches}
           departments={options.departments}
-          showSearch={false}
           accountingGroupId={accountingGroupId ?? ''}
           accountingGroups={accountingGroups}
         />

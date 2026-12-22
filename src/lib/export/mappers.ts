@@ -117,7 +117,9 @@ export function leaveTable(
         out[`${t.id}:remaining`] =
           remaining === undefined || remaining === null
             ? 'ไม่จำกัด'
-            : formatDaysHours(remaining, cfg);
+            : remaining < 0
+              ? `เกินสิทธิ ${formatDaysHours(-remaining, cfg)}` // same words as the page
+              : formatDaysHours(remaining, cfg);
         out[`${t.id}:over`] =
           cell && cell.overQuotaMinutes > 0
             ? `${formatDaysHours(cell.overQuotaMinutes, cfg)} (${formatTHB2(cell.deductAmount)})`
