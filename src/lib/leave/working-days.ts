@@ -9,24 +9,23 @@
  *   - Admin approval: expand the request into Attendance(OnLeave) rows,
  *     one per working day.
  *
- * "Working day" definition (single source of truth for v1):
- *   - Exclude Sundays. (Koolman's standard week is Mon–Sat.)
+ * "Working day" definition (single source of truth):
+ *   - A day on the employee's own WorkSchedule. Without a schedule: Mon–Sat,
+ *     the company default (see isScheduledWorkday, the same rule attendance and
+ *     payroll use).
  *   - Exclude any date marked as a Holiday in the Holiday table.
- *
- * The Sunday rule is hardcoded for now; the requirement.docx never spelled
- * out alternative work-week patterns. If the customer adopts a different
- * schedule later (e.g., Mon–Fri stores), this becomes per-Employee via
- * WorkSchedule and we delete the const.
  *
  * Dates are handled as UTC midnight (Prisma's @db.Date semantic) — never
  * shift timezones inside this function, callers must pass in dates that
  * already represent calendar-day-in-Bangkok.
  */
 
+import { isScheduledWorkday } from '@/lib/attendance/schedule';
+
 export type CalendarDate = Date;
 
 /**
- * Day-of-week constant for the closed-by-default day. 0 = Sunday in JS
+ * The company's weekly holiday, for substitute days only. 0 = Sunday in JS
  * (matches `Date.getUTCDay()` since we use UTC-midnight Dates).
  */
 const CLOSED_DOW = 0; // Sunday
@@ -46,7 +45,7 @@ function sameDay(a: Date, b: Date): boolean {
 
 /**
  * Expand a [startDate, endDate] inclusive range into the working days
- * within it. Excludes Sundays + holidays.
+ * within it: the days this employee works, minus holidays.
  *
  * Returns an empty array if endDate < startDate (caller's responsibility
  * to validate, but we don't crash).
@@ -55,6 +54,9 @@ export function workingDaysIn(args: {
   startDate: Date;
   endDate: Date;
   holidays: readonly Date[];
+  /** Days of the week the employee works (0=Sun … 6=Sat), from `workDowsOf`.
+   *  null = no schedule → Mon–Sat. Required so no caller can forget it. */
+  workDows: readonly number[] | null;
 }): CalendarDate[] {
   const out: Date[] = [];
   const start = new Date(
@@ -69,7 +71,7 @@ export function workingDaysIn(args: {
   );
 
   for (let d = start; d.getTime() <= end.getTime(); d = new Date(d.getTime() + 86_400_000)) {
-    if (d.getUTCDay() === CLOSED_DOW) continue; // Sunday — closed
+    if (!isScheduledWorkday(args.workDows, d.getUTCDay(), false)) continue; // their day off
     if (args.holidays.some((h) => sameDay(h, d))) continue; // Holiday
     out.push(new Date(d.getTime()));
   }

@@ -9,7 +9,7 @@
  * neither commits — wrapped in a single Prisma transaction.
  *
  * Working-day expansion:
- *   - Skip Sundays (Koolman's closed day per v1)
+ *   - Skip the employee's days off (their WorkSchedule; Mon–Sat without one)
  *   - Skip non-archived Holiday rows whose date falls in the range
  *
  * Duplicate / overlap handling:
@@ -29,6 +29,7 @@
 
 import { headers } from 'next/headers';
 import { payrollPeriodFor } from '@/lib/advance/period-earnings';
+import { isScheduledWorkday, WORK_DAYS_SELECT, workDowsOf } from '@/lib/attendance/schedule';
 import { auditLog, auditLogTx } from '@/lib/audit/log';
 import { canActOnEmployeeBranches, getPermittedBranches } from '@/lib/auth/branch-scope';
 import { requirePermission } from '@/lib/auth/check-permission';
@@ -167,6 +168,7 @@ export async function approveLeaveRequest(input: Input): Promise<ApproveResult> 
               baseSalary: true,
               branchId: true,
               assignedBranchIds: true,
+              ...WORK_DAYS_SELECT,
             },
           },
           leaveType: {
@@ -216,6 +218,7 @@ export async function approveLeaveRequest(input: Input): Promise<ApproveResult> 
         startDate: req.startDate,
         endDate: req.endDate,
         holidays: expandedHolidays,
+        workDows: workDowsOf(req.employee),
       });
 
       const cfg = await getLeaveConfig();
@@ -734,6 +737,7 @@ export async function adminCreateLeaveRequest(
       nickname: true,
       branchId: true,
       assignedBranchIds: true,
+      ...WORK_DAYS_SELECT,
     },
   });
   if (!employee) {
@@ -793,7 +797,7 @@ export async function adminCreateLeaveRequest(
     if (start.getTime() !== end.getTime()) {
       return { ok: false, code: 'bad-segment', message: 'การลาบางส่วนต้องเป็นวันเดียว' };
     }
-    if (start.getUTCDay() === 0) {
+    if (!isScheduledWorkday(workDowsOf(employee), start.getUTCDay(), false)) {
       return { ok: false, code: 'bad-segment', message: 'ไม่สามารถลาบางส่วนในวันหยุดได้' };
     }
   }

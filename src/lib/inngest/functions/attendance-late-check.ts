@@ -2,27 +2,30 @@
  * `attendance-late-check` — daily cron that summarizes who hasn't
  * checked in yet by the late-tolerance window.
  *
- * When: 10:00 Bangkok time daily (= 03:00 UTC). This is "9:00 schedule
- * start + 1hr buffer" for the customer's current Tue–Sun 09:00–18:00
- * shifts. Hardcoded for now; Phase 2 can derive from per-employee
- * WorkSchedule.lateToleranceMin.
+ * When: 10:00 Bangkok time daily (= 03:00 UTC), an hour after the usual 09:00
+ * start. Anyone whose own shift starts later than that is left out: at 10:00
+ * they are not late yet. There is no second run, so a late-shift no-show never
+ * rings the bell; the live board still lists them.
  *
  * Emits ONE summary bell notification per day rather than per-employee.
  * Rationale: an admin overseeing 30 employees with 5 lates would
  * otherwise get 5 individual bell pings. The summary form + link to
  * /admin/attendance/live gives the same info without the spam.
  *
- * Sundays are skipped entirely (Koolman is closed Sundays — `CLOSED_DOW`
- * in working-days.ts). Holidays are also skipped (admins shouldn't see
- * "5 พนักงานยังไม่เช็คอินวันนี้" alerts on New Year's day).
+ * Who counts follows each person's WorkSchedule, Sundays included: with nobody
+ * scheduled there is nothing to send. Company holidays are skipped (admins
+ * shouldn't see "5 พนักงานยังไม่เช็คอินวันนี้" alerts on New Year's day).
  */
 
-import { isScheduledWorkday } from '@/lib/attendance/schedule';
+import { isScheduledWorkday, shiftStartsAfter } from '@/lib/attendance/schedule';
 import { prisma } from '@/lib/db/prisma';
 import { employeesWithoutSchedule } from '@/lib/employee/no-schedule';
 import { holidayAppliesToBranch, isCompanyHoliday } from '@/lib/leave/holiday-scope';
 import { notifyAdminsInApp } from '@/lib/notifications/in-app-bell';
 import { inngest } from '../client';
+
+/** When this runs, as minutes since midnight in Bangkok — keep with the cron. */
+const RUNS_AT_MIN = 10 * 60;
 
 function bangkokTodayUtcMidnight(): Date {
   const ymd = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Bangkok' });
@@ -44,11 +47,6 @@ export const attendanceLateCheck = inngest.createFunction(
   async ({ step }) => {
     const today = bangkokTodayUtcMidnight();
     const todayDow = today.getUTCDay(); // 0=Sunday
-
-    // Skip Sundays (company-wide closed day).
-    if (todayDow === 0) {
-      return { skipped: true, reason: 'sunday' };
-    }
 
     // Skip company holidays outright. A branch-only closure doesn't skip the
     // run — it only drops that branch's staff from the list below.
@@ -77,7 +75,12 @@ export const attendanceLateCheck = inngest.createFunction(
             lastName: true,
             nickname: true,
             branchId: true,
-            workSchedule: { select: { days: { select: { dayOfWeek: true } } } },
+            workSchedule: {
+              select: {
+                lateToleranceMin: true,
+                days: { select: { dayOfWeek: true, startTime: true } },
+              },
+            },
           },
         }),
       ),
@@ -98,11 +101,10 @@ export const attendanceLateCheck = inngest.createFunction(
     const checkedInSet = new Set(checkedIn.map((c) => c.employeeId));
     const onLeaveSet = new Set(onLeave.map((c) => c.employeeId));
 
-    // Only employees scheduled to work today count as "ยังไม่เช็คอิน". Sundays +
-    // company holidays already returned above; a branch closure is per
-    // employee (home branch). The
-    // per-employee WorkSchedule excludes their own days off (e.g. a Mon/Wed/Fri
-    // worker on a Saturday).
+    // Only employees due by now count as "ยังไม่เช็คอิน". Company holidays
+    // already returned above; a branch closure is per employee (home branch).
+    // The WorkSchedule excludes their own days off (a Mon/Wed/Fri worker on a
+    // Saturday; everyone on Mon–Sat, or without a schedule, on a Sunday).
     const notCheckedIn = activeEmployees.filter(
       (e) =>
         !checkedInSet.has(e.id) &&
@@ -111,7 +113,8 @@ export const attendanceLateCheck = inngest.createFunction(
           e.workSchedule?.days.map((d) => d.dayOfWeek),
           todayDow,
           !!holiday && holidayAppliesToBranch(holiday, e.branchId),
-        ),
+        ) &&
+        !shiftStartsAfter(e.workSchedule, todayDow, RUNS_AT_MIN),
     );
 
     if (notCheckedIn.length === 0) {

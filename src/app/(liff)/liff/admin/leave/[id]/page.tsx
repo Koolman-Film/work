@@ -23,9 +23,9 @@ import {
 import { getPermittedBranches } from '@/lib/auth/branch-scope';
 import { requireLiffAdmin } from '@/lib/auth/require-liff-admin';
 import { prisma } from '@/lib/db/prisma';
-import { HOLIDAY_SCOPE_SELECT, holidayDatesForBranch } from '@/lib/leave/holiday-scope';
+import { HOLIDAY_SCOPE_SELECT } from '@/lib/leave/holiday-scope';
 import { getLeaveConfig } from '@/lib/leave/leave-config';
-import { workingDaysIn } from '@/lib/leave/working-days';
+import { leaveRequestWorkingDays } from '@/lib/leave/request-working-days';
 import { resolveStoredImageUrl } from '@/lib/storage/signed-urls';
 import { loadLiffLeaveDetail } from './_load';
 import { LeaveReviewActions } from './leave-review-actions';
@@ -53,11 +53,7 @@ export default async function LiffAdminLeaveDetailPage({ params }: { params: Par
   ]);
   if (!row) notFound();
 
-  const workingDays = workingDaysIn({
-    startDate: row.startDate,
-    endDate: row.endDate,
-    holidays: holidayDatesForBranch(holidays, row.employee.branchId),
-  }).length;
+  const workingDays = leaveRequestWorkingDays(row, holidays, leaveCfg);
 
   const vm = buildLeaveRowVM(row, {
     attachmentUrl: await resolveStoredImageUrl(row.attachmentUrl),

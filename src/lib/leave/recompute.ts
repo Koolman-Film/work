@@ -16,6 +16,7 @@
  * The money-critical math is the unit-tested `replayOverQuota`.
  */
 
+import { WORK_DAYS_SELECT, workDowsOf } from '@/lib/attendance/schedule';
 import { prisma } from '@/lib/db/prisma';
 import { HOLIDAY_SCOPE_SELECT, holidayDatesForBranch } from './holiday-scope';
 import { perMinuteRate, replayOverQuota } from './over-quota';
@@ -100,6 +101,7 @@ export async function computeLiveLeaveCharges(
       employee: {
         select: {
           branchId: true,
+          ...WORK_DAYS_SELECT,
           salaryType: true,
           baseSalary: true,
           nickname: true,
@@ -135,6 +137,7 @@ export async function computeLiveLeaveCharges(
           endDate: r.endDate,
           // Same as approval: company + home-branch holidays (holiday-scope.ts).
           holidays: holidayDatesForBranch(inWindow, r.employee.branchId),
+          workDows: workDowsOf(r.employee),
         }).length,
     );
   }

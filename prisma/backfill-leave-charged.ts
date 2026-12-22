@@ -8,7 +8,7 @@
  * from reports and balances (while the detail modal, which recomputes live,
  * still shows the right day-count). This IDEMPOTENT script recomputes the
  * snapshot with the EXACT logic approval uses: segment.minutes × working-days
- * (Sundays + holidays excluded, per LeaveConfig).
+ * (the employee's days off + holidays excluded, per LeaveConfig).
  *
  * Run:  pnpm exec dotenv -e .env.local -- tsx prisma/backfill-leave-charged.ts
  * Safe to re-run: only touches approved rows where chargedMinutes IS NULL.
@@ -17,6 +17,7 @@
 // biome-ignore-all lint/suspicious/noConsole: one-off CLI script — console is the output channel
 
 import { PrismaClient } from '@prisma/client';
+import { WORK_DAYS_SELECT, workDowsOf } from '../src/lib/attendance/schedule';
 import { HOLIDAY_SCOPE_SELECT, holidayDatesForBranch } from '../src/lib/leave/holiday-scope';
 import { segmentFor } from '../src/lib/leave/units';
 import { workingDaysIn } from '../src/lib/leave/working-days';
@@ -48,7 +49,7 @@ async function main() {
         unit: true,
         startTime: true,
         endTime: true,
-        employee: { select: { branchId: true } },
+        employee: { select: { branchId: true, ...WORK_DAYS_SELECT } },
       },
       orderBy: { startDate: 'asc' },
     }),
@@ -77,6 +78,7 @@ async function main() {
       startDate: r.startDate,
       endDate: r.endDate,
       holidays: expanded,
+      workDows: workDowsOf(r.employee),
     });
     const chargedMinutes = segment.minutes * workingDays.length;
     if (DRY_RUN) {

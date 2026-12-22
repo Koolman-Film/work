@@ -32,6 +32,7 @@ import type { Employee } from '@prisma/client';
 import { revalidatePath } from 'next/cache';
 import { headers } from 'next/headers';
 import { getTranslations } from 'next-intl/server';
+import { isScheduledWorkday } from '@/lib/attendance/schedule';
 import { auditLog } from '@/lib/audit/log';
 import { requireEmployee } from '@/lib/auth/require-role';
 import { prisma } from '@/lib/db/prisma';
@@ -42,6 +43,7 @@ import { getLeaveConfig } from './leave-config';
 import { isShortNotice } from './notice';
 import { overQuotaMinutesFor } from './over-quota';
 import { type LeaveUnit, segmentFor, segmentsOverlap, standardDayMinutes } from './units';
+import { loadWorkDows } from './work-dows';
 import { parseInputDate, workingDaysIn } from './working-days';
 
 /** Display name for bell notifications. Prefers nickname when present so
@@ -188,15 +190,16 @@ export async function submitLeaveRequest(input: SubmitInput): Promise<SubmitLeav
     return { ok: false, code: 'bad-unit', message: t('errors.badUnit') };
   }
 
-  // Partial units are single-date and must fall on an open weekday. (Sunday is
-  // the hardcoded closed day; holidays are caught authoritatively at approval,
-  // where the Holiday table is consulted — see admin.ts targetDates guard.)
+  // Partial units are single-date and must fall on a day this employee works.
+  // (Holidays are caught authoritatively at approval, where the Holiday table
+  // is consulted — see admin.ts targetDates guard.)
+  const workDows = await loadWorkDows(employee.workScheduleId);
   const isPartial = unit !== 'FullDay';
   if (isPartial) {
     if (start.getTime() !== end.getTime()) {
       return { ok: false, code: 'bad-segment', message: t('errors.partialSingleDay') };
     }
-    if (start.getUTCDay() === 0) {
+    if (!isScheduledWorkday(workDows, start.getUTCDay(), false)) {
       return { ok: false, code: 'bad-segment', message: t('errors.partialClosedDay') };
     }
   }
@@ -237,7 +240,8 @@ export async function submitLeaveRequest(input: SubmitInput): Promise<SubmitLeav
   // Reject up-front instead of letting an over-quota request sit Pending only
   // to be blocked at approval. DeductPay types fall through — they're allowed
   // to exceed and the over-quota becomes a salary deduction frozen at approval.
-  // chargedMinutes counts working days exactly as approval will — company
+  // chargedMinutes counts working days exactly as approval will — this
+  // employee's scheduled days, minus company
   // holidays plus this employee's home-branch closures (holiday-scope.ts) —
   // and the worker form previews the same set, so the verdict matches what the
   // worker saw. Ignoring holidays here would refuse a valid request that spans
@@ -261,6 +265,7 @@ export async function submitLeaveRequest(input: SubmitInput): Promise<SubmitLeav
             startDate: start,
             endDate: end,
             holidays: holidayDatesForBranch(holidays, employee.branchId),
+            workDows,
           }).length * standardDayMinutes(cfg)
         : segment.minutes;
     const remaining = (await remainingByTypeForEmployee(employee.id, year))[lt.id] ?? null;

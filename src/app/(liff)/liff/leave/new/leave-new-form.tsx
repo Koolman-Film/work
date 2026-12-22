@@ -6,7 +6,7 @@
  * post-submit redirect.
  *
  * Working-day preview is computed client-side from the chosen dates
- * (excluding Sundays). Holidays are NOT factored into the preview — the
+ * (excluding the employee's days off). Holidays are NOT factored into the preview — the
  * authoritative count happens on the server side at approval time. The
  * preview is purely "give the employee a ballpark."
  */
@@ -58,6 +58,8 @@ type Props = {
   /** YYYY-MM-DD days off for THIS employee (company holidays + substitutes +
    *  their home-branch closures) — the same set the server counts. */
   holidayYmds: string[];
+  /** Days of the week THIS employee works (0=Sun … 6=Sat); null = Mon–Sat. */
+  workDows: number[] | null;
 };
 
 export function LeaveNewForm({
@@ -68,6 +70,7 @@ export function LeaveNewForm({
   remainingByType,
   ratePerMinute,
   holidayYmds,
+  workDows,
 }: Props) {
   const router = useRouter();
   const t = useTranslations('leave');
@@ -134,8 +137,8 @@ export function LeaveNewForm({
   }, [allowedUnits, unit]);
 
   // Client preview of the charged amount, shown as days+hours. For full-day
-  // leave this is working-days × standard day, excluding Sundays and this
-  // employee's holidays exactly as submit/approval count them. For partial
+  // leave this is working-days × standard day, excluding this employee's days
+  // off and holidays exactly as submit/approval count them. For partial
   // leave it's the segment.
   const chargePreview = useMemo(() => {
     if (unit === 'FullDay') {
@@ -146,12 +149,13 @@ export function LeaveNewForm({
         startDate: s,
         endDate: e,
         holidays: holidayYmds.map((d) => new Date(`${d}T00:00:00.000Z`)),
+        workDows,
       }).length;
       return days * standardDayMinutes(leaveConfig);
     }
     const seg = segmentFor(unit, leaveConfig, startTime, endTime);
     return seg ? seg.minutes : null;
-  }, [unit, startDate, endDate, startTime, endTime, leaveConfig, holidayYmds]);
+  }, [unit, startDate, endDate, startTime, endTime, leaveConfig, holidayYmds, workDows]);
 
   // Remaining balance for the selected type this year (null = unlimited).
   // Soft-warn only — never blocks submission (admin decides at approval).
@@ -418,7 +422,7 @@ export function LeaveNewForm({
             {unit === 'FullDay' && (
               <>
                 {' '}
-                <span className="text-primary-600">{t('new.previewNoSunday')}</span>
+                <span className="text-primary-600">{t('new.previewDaysOff')}</span>
                 <span className="block text-[10px] text-primary-800">
                   {t('new.previewAdminNote')}
                 </span>

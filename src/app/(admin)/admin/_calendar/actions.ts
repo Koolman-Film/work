@@ -13,11 +13,11 @@
 import { getPermittedBranches, viaEmployeeBranchScope } from '@/lib/auth/branch-scope';
 import { requirePermission } from '@/lib/auth/check-permission';
 import { prisma } from '@/lib/db/prisma';
-import { HOLIDAY_SCOPE_SELECT, holidayDatesForBranch } from '@/lib/leave/holiday-scope';
+import { HOLIDAY_SCOPE_SELECT } from '@/lib/leave/holiday-scope';
 import { getLeaveConfig } from '@/lib/leave/leave-config';
+import { leaveRequestWorkingDays } from '@/lib/leave/request-working-days';
 import { getOrgCalendarData } from '@/lib/leave/team-calendar';
 import { currentMonthYM, parseMonth, type TeamCalendarData } from '@/lib/leave/team-calendar-shape';
-import { workingDaysIn } from '@/lib/leave/working-days';
 import { resolveStoredImageUrl } from '@/lib/storage/signed-urls';
 import type { AdvanceRowVM } from '../advance/advance-review-modal';
 import { ADVANCE_SELECT, advanceGuardVM, buildAdvanceRowVM } from '../advance/advance-row-vm';
@@ -62,12 +62,7 @@ export async function getLeaveReviewRow(leaveRequestId: string): Promise<LeaveRo
   ]);
   if (!row) return null;
 
-  const expandedHolidays = holidayDatesForBranch(holidays, row.employee.branchId);
-  const workingDays = workingDaysIn({
-    startDate: row.startDate,
-    endDate: row.endDate,
-    holidays: expandedHolidays,
-  }).length;
+  const workingDays = leaveRequestWorkingDays(row, holidays, cfg);
 
   return buildLeaveRowVM(row, {
     attachmentUrl: await resolveStoredImageUrl(row.attachmentUrl),

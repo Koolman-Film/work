@@ -271,17 +271,57 @@ describe('attendance-late-check', () => {
     });
   }
 
-  it('skips on Sunday (BKK is closed Sundays)', async () => {
-    // Mock Date so getUTCDay() returns 0. Use a known Sunday in BKK.
-    const sundayBkk = new Date('2026-03-01T05:00:00Z'); // 2026-03-01 12:00 BKK = Sunday
-    vi.setSystemTime(sundayBkk);
+  const days = (dows: number[], startTime = '09:00') => ({
+    lateToleranceMin: 0,
+    days: dows.map((dayOfWeek) => ({ dayOfWeek, startTime })),
+  });
+  const staff = (id: string, workSchedule: ReturnType<typeof days> | null) => ({
+    id,
+    firstName: id,
+    lastName: 'X',
+    nickname: null,
+    branchId: 'b1',
+    workSchedule,
+  });
 
-    const result = await runHandler();
+  it('sends nothing on a Sunday when nobody is scheduled', async () => {
+    vi.setSystemTime(new Date('2026-03-01T05:00:00Z')); // Sunday 12:00 BKK
+    mockedPrisma.holiday.findFirst.mockResolvedValue(null);
+    mockedPrisma.employee.findMany.mockResolvedValueOnce([
+      staff('monsat', days([1, 2, 3, 4, 5, 6])),
+      staff('noschedule', null),
+    ]);
+    mockedPrisma.attendance.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
 
-    expect(result).toEqual({ skipped: true, reason: 'sunday' });
-    // Holiday/employee queries must not happen on a Sunday skip.
-    expect(mockedPrisma.holiday.findFirst).not.toHaveBeenCalled();
-    expect(mockedPrisma.employee.findMany).not.toHaveBeenCalled();
+    expect(await runHandler()).toEqual({ skipped: true, reason: 'all-checked-in' });
+  });
+
+  it('on a Sunday reports only the people scheduled that day', async () => {
+    vi.setSystemTime(new Date('2026-03-01T05:00:00Z'));
+    mockedPrisma.holiday.findFirst.mockResolvedValue(null);
+    mockedPrisma.employee.findMany
+      .mockResolvedValueOnce([
+        staff('monsat', days([1, 2, 3, 4, 5, 6])),
+        staff('sunday', days([0, 2, 3])),
+      ])
+      .mockResolvedValueOnce([]);
+    mockedPrisma.attendance.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+
+    const result = (await runHandler()) as { notified: boolean; countNotCheckedIn: number };
+    expect(result.notified).toBe(true);
+    expect(result.countNotCheckedIn).toBe(1);
+  });
+
+  it('leaves out a shift that has not started by 10:00', async () => {
+    vi.setSystemTime(new Date('2026-03-06T05:00:00Z')); // Friday
+    mockedPrisma.holiday.findFirst.mockResolvedValue(null);
+    mockedPrisma.employee.findMany
+      .mockResolvedValueOnce([staff('morning', days([5])), staff('noon', days([5], '12:00'))])
+      .mockResolvedValueOnce([]);
+    mockedPrisma.attendance.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+
+    const result = (await runHandler()) as { countNotCheckedIn: number };
+    expect(result.countNotCheckedIn).toBe(1);
   });
 
   it('skips when today is a holiday', async () => {
