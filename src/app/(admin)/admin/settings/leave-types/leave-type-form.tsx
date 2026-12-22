@@ -9,6 +9,7 @@ type Initial = {
   nameByLocale: Record<string, string> | null;
   isPaid: boolean;
   annualQuota: number | null;
+  minNoticeDays: number | null;
   overQuotaPolicy: 'Block' | 'DeductPay';
   allowFullDay: boolean;
   allowHalfDay: boolean;
@@ -124,6 +125,22 @@ export function LeaveTypeForm({ mode, action, initial, error, extraActions }: Pr
                 step="1"
                 placeholder="เช่น 30"
                 defaultValue={initial?.annualQuota?.toString() ?? ''}
+              />
+            </FormField>
+
+            <FormField
+              label="ขอล่วงหน้าอย่างน้อย (วัน)"
+              htmlFor="minNoticeDays"
+              hint="เช่น ลากิจ 1, ลาพักร้อน 3 — เว้นว่าง = ลาได้ทันที (เช่น ลาป่วย) แอดมินบันทึกลาแทนพนักงานได้เสมอ"
+            >
+              <Input
+                id="minNoticeDays"
+                name="minNoticeDays"
+                type="number"
+                min="1"
+                max="60"
+                step="1"
+                defaultValue={initial?.minNoticeDays?.toString() ?? ''}
               />
             </FormField>
 

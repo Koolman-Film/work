@@ -41,6 +41,13 @@ const Schema = z.object({
     .literal('on')
     .optional()
     .transform((v) => v === 'on'),
+  minNoticeDays: z
+    .string()
+    .trim()
+    .regex(/^(|[1-9]|[1-5]\d|60)$/, 'ขอล่วงหน้าอย่างน้อย: ต้องเป็น 1–60 วัน หรือเว้นว่าง')
+    .optional()
+    .default('')
+    .transform((s) => (s === '' ? null : Number(s))),
   overQuotaPolicy: z.nativeEnum(OverQuotaPolicy).optional().default(OverQuotaPolicy.DeductPay),
   penaltySettlementAllowed: z
     .literal('on')
@@ -67,6 +74,7 @@ function readForm(formData: FormData) {
     name: formData.get('name'),
     isPaid: formData.get('isPaid') ?? undefined,
     annualQuota: formData.get('annualQuota'),
+    minNoticeDays: formData.get('minNoticeDays') ?? undefined,
     overQuotaPolicy: formData.get('overQuotaPolicy') ?? undefined,
     allowFullDay: formData.get('allowFullDay') ?? undefined,
     allowHalfDay: formData.get('allowHalfDay') ?? undefined,
@@ -89,6 +97,7 @@ type ParsedData = {
   nameByLocale: Record<string, string> | null;
   isPaid: boolean;
   annualQuota: number | null;
+  minNoticeDays: number | null;
   overQuotaPolicy: 'Block' | 'DeductPay';
   allowFullDay: boolean;
   allowHalfDay: boolean;
@@ -105,6 +114,7 @@ function normalize(
     nameByLocale,
     isPaid: parsed.isPaid ?? false,
     annualQuota: parsed.annualQuota ?? null,
+    minNoticeDays: parsed.minNoticeDays,
     overQuotaPolicy: parsed.overQuotaPolicy,
     allowFullDay: parsed.allowFullDay ?? false,
     allowHalfDay: parsed.allowHalfDay ?? false,
@@ -192,6 +202,7 @@ export async function updateLeaveType(id: string, formData: FormData) {
         nameByLocale: before.nameByLocale,
         isPaid: before.isPaid,
         annualQuota: before.annualQuota,
+        minNoticeDays: before.minNoticeDays,
         overQuotaPolicy: before.overQuotaPolicy,
         allowFullDay: before.allowFullDay,
         allowHalfDay: before.allowHalfDay,

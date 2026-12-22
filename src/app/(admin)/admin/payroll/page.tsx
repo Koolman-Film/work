@@ -23,6 +23,7 @@ function safePeriodLabel(month: string, cutoff: Cutoff): string | null {
   }
 }
 
+import { WITHOUT_LEAVER_DRAFTS } from '@/lib/payroll/leaver-drafts';
 import { INCOME_COMPONENTS } from '@/lib/payroll/reconcile';
 import { previewPayrollDrafts } from '@/lib/payroll/run';
 import {
@@ -130,7 +131,7 @@ export default async function PayrollRunPage({ searchParams }: { searchParams: S
   // is a VIEW filter only). branchId/departmentId on the employee feed the
   // in-memory filter for the table + summary totals.
   const rows = await prisma.payroll.findMany({
-    where: { month },
+    where: { month, ...WITHOUT_LEAVER_DRAFTS },
     orderBy: { employee: { firstName: 'asc' } },
     include: {
       employee: {

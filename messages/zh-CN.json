@@ -309,7 +309,8 @@
       "dbError": "出现错误，请重试",
       "notFound": "未找到请假申请",
       "notOwner": "您不是该请假申请的所有者",
-      "notCancellable": "只能取消尚未审核的申请"
+      "notCancellable": "只能取消尚未审核的申请",
+      "shortNotice": "此类假期须至少提前 {days} 天申请 — 如有急事请联系管理员"
     }
   },
   "advance": {

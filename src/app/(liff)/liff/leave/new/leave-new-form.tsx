@@ -18,6 +18,7 @@ import { Input } from '@/components/ui/input';
 import type { Locale } from '@/lib/i18n/config';
 import { formatMoney } from '@/lib/i18n/format';
 import { submitLeaveRequest } from '@/lib/leave/actions';
+import { earliestStartYmd, isShortNotice } from '@/lib/leave/notice';
 import { deductionForOverQuota, overQuotaMinutesFor } from '@/lib/leave/over-quota';
 import {
   formatDurationParts,
@@ -40,6 +41,7 @@ type LeaveTypeOption = {
   allowHalfDay: boolean;
   allowHourly: boolean;
   overQuotaPolicy: 'Block' | 'DeductPay';
+  minNoticeDays: number | null;
 };
 
 type Props = {
@@ -212,6 +214,12 @@ export function LeaveNewForm({
   // over-quota becomes a salary deduction, shown as a warning).
   const blockedOverQuota = selectedType?.overQuotaPolicy === 'Block' && exceeds;
 
+  // Too soon for this type's notice. The server re-checks; `defaultDate` is
+  // today in Bangkok.
+  const noticeDays = selectedType?.minNoticeDays ?? null;
+  const shortNotice = isShortNotice(startDate, defaultDate, noticeDays);
+  const earliestDate = earliestStartYmd(defaultDate, noticeDays) ?? minDate;
+
   const submitDisabled =
     pending ||
     !leaveTypeId ||
@@ -220,7 +228,8 @@ export function LeaveNewForm({
     reason.trim().length < 4 ||
     chargePreview == null ||
     chargePreview === 0 ||
-    blockedOverQuota;
+    blockedOverQuota ||
+    shortNotice;
 
   return (
     <main className="mx-auto max-w-md px-4 pt-8 pb-12">
@@ -284,6 +293,17 @@ export function LeaveNewForm({
           {selectedType && !selectedType.isPaid && (
             <p className="mt-1 text-xs text-amber-700">{t('new.unpaidNote')}</p>
           )}
+          {noticeDays !== null && (
+            <p
+              className={
+                shortNotice
+                  ? 'mt-2 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800'
+                  : 'mt-2 text-xs text-ink-3'
+              }
+            >
+              {t('errors.shortNotice', { days: noticeDays })}
+            </p>
+          )}
         </fieldset>
 
         {/* Unit (granularity) — only offered when the type allows >1 option */}
@@ -322,7 +342,7 @@ export function LeaveNewForm({
                 id="startDate"
                 type="date"
                 required
-                min={minDate}
+                min={earliestDate}
                 value={startDate}
                 onChange={(e) => {
                   setStartDate(e.target.value);
@@ -354,7 +374,7 @@ export function LeaveNewForm({
               id="startDate"
               type="date"
               required
-              min={minDate}
+              min={earliestDate}
               value={startDate}
               onChange={(e) => setStartDate(e.target.value)}
             />

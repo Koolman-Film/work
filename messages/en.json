@@ -354,7 +354,8 @@
       "dbError": "Something went wrong. Please try again",
       "notFound": "Leave request not found",
       "notOwner": "You are not the owner of this leave request",
-      "notCancellable": "Only requests that haven't been reviewed can be cancelled"
+      "notCancellable": "Only requests that haven't been reviewed can be cancelled",
+      "shortNotice": "This leave must be requested at least {days, plural, one {# day} other {# days}} ahead — if it’s urgent, contact an admin"
     }
   },
   "advance": {
