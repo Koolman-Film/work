@@ -84,7 +84,7 @@ export function Avatar({
         <img
           src={src as string}
           alt=""
-          className="size-full object-cover"
+          className="size-full object-cover object-[50%_20%]"
           onError={() => setFailed(true)}
         />
       </button>
@@ -98,7 +98,7 @@ export function Avatar({
         >
           <span className="block overflow-hidden rounded-xl border border-primary-200 bg-surface shadow-hero">
             {/* biome-ignore lint/performance/noImgElement: same signed URL as the avatar — already cached by the browser */}
-            <img src={src as string} alt="" className="size-40 object-cover" />
+            <img src={src as string} alt="" className="size-40 object-cover object-[50%_20%]" />
           </span>
         </span>
       )}

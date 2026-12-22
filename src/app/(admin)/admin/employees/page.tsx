@@ -14,7 +14,8 @@ import { prisma } from '@/lib/db/prisma';
 import { employeesWithoutSchedule } from '@/lib/employee/no-schedule';
 import { buildPageMeta, pageArgs, parsePageParam } from '@/lib/pagination';
 import { signAttendancePhotoUrls } from '@/lib/storage/signed-urls';
-import { EmployeeFilters } from './employee-filters';
+import { EmployeeFilters, type EmployeeView } from './employee-filters';
+import { Portrait } from './portrait';
 
 /**
  * Max names shown inline in the "missing schedule" banner before collapsing
@@ -47,6 +48,7 @@ type SearchParams = Promise<{
   branchId?: string;
   departmentId?: string;
   status?: string;
+  view?: string;
   page?: string;
 }>;
 
@@ -98,6 +100,7 @@ export default async function EmployeeListPage({ searchParams }: { searchParams:
   const branchId = sp.branchId ?? '';
   const departmentId = sp.departmentId ?? '';
   const status = sp.status ?? '';
+  const view: EmployeeView = sp.view === 'list' ? 'list' : 'cards';
   const requestedPage = parsePageParam(sp.page);
 
   // Compose the Prisma where clause from all active filters. The base is
@@ -161,12 +164,13 @@ export default async function EmployeeListPage({ searchParams }: { searchParams:
 
   // Preserve the active filters when paging; new filters reset to page 1
   // (EmployeeFilters builds its URL without a page param).
-  function pageHref(p: number): string {
+  function pageHref(p: number, v: EmployeeView = view): string {
     const params = new URLSearchParams();
     if (q) params.set('q', q);
     if (branchId) params.set('branchId', branchId);
     if (departmentId) params.set('departmentId', departmentId);
     if (status) params.set('status', status);
+    if (v === 'list') params.set('view', 'list');
     if (p > 1) params.set('page', String(p));
     const qs = params.toString();
     return qs ? `/admin/employees?${qs}` : '/admin/employees';
@@ -195,7 +199,7 @@ export default async function EmployeeListPage({ searchParams }: { searchParams:
         const url = e.photoKey ? photoUrls.get(e.photoKey) : undefined;
         return (
           <div className="flex items-center gap-3">
-            <Avatar name={e.nickname ?? e.firstName} src={url ?? null} />
+            <Avatar name={e.nickname ?? e.firstName} src={url ?? null} size="lg" />
             <div>
               <div className="font-medium text-ink-1">
                 {e.firstName} {e.lastName}
@@ -236,6 +240,28 @@ export default async function EmployeeListPage({ searchParams }: { searchParams:
     },
   ];
 
+  const empty = (
+    <div className="surface">
+      <EmptyState
+        title={
+          status === 'archived'
+            ? 'ยังไม่มีพนักงานพ้นสภาพ'
+            : q || branchId || departmentId
+              ? 'ไม่พบพนักงานที่ตรงกับตัวกรอง'
+              : 'ยังไม่มีพนักงาน'
+        }
+        hint={noFilters ? 'เริ่มต้นด้วยการเพิ่มพนักงานคนแรก' : undefined}
+        action={
+          noFilters ? (
+            <Link href="/admin/employees/new">
+              <Button variant="secondary">+ เพิ่มพนักงานคนแรก</Button>
+            </Link>
+          ) : undefined
+        }
+      />
+    </div>
+  );
+
   return (
     <div className="p-4">
       <PageHeader
@@ -261,6 +287,8 @@ export default async function EmployeeListPage({ searchParams }: { searchParams:
       <div className="mb-4">
         <EmployeeFilters
           initial={{ q, branchId, departmentId, status }}
+          view={view}
+          viewHref={{ cards: pageHref(meta.page, 'cards'), list: pageHref(meta.page, 'list') }}
           branches={branches}
           departments={departments}
           matchedCount={meta.total}
@@ -298,78 +326,105 @@ export default async function EmployeeListPage({ searchParams }: { searchParams:
         </div>
       )}
 
-      <ResponsiveTable
-        columns={columns}
-        rows={employees}
-        rowKey={(e) => e.id}
-        actions={(e) => <RowAction href={`/admin/employees/${e.id}/edit`} />}
-        // Mobile is a directory of PEOPLE, not a transposed table. The default
-        // stacking made the name the value of a "ชื่อ" field — right-aligned,
-        // with the avatar stranded mid-card — and repeated five labels per
-        // record. Here the name is the heading, the labels are gone, and the
-        // whole row is the tap target, so a person costs ~68px instead of 227.
-        renderMobileRow={(e) => {
-          const url = e.photoKey ? photoUrls.get(e.photoKey) : undefined;
-          return (
-            <Link
-              href={`/admin/employees/${e.id}/edit`}
-              className="flex items-center gap-3 px-3 py-2.5 transition hover:bg-surface-hover"
-            >
-              <Avatar name={e.nickname ?? e.firstName} src={url ?? null} />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium text-ink-1">
-                  {e.firstName} {e.lastName}
-                  {e.nickname && <span className="font-normal text-ink-4"> ({e.nickname})</span>}
-                </p>
-                <p className="truncate text-xs text-ink-3">
-                  {e.branch.name}
-                  {e.department?.name ? ` · ${e.department.name}` : ''}
-                </p>
-                {showMissingScheduleBadge && missingIds.has(e.id) && (
-                  <p className="text-[11px] font-medium text-amber-800">ไม่มีตารางงาน</p>
-                )}
-              </div>
-              {/* Salary + status stay a chip rather than coloured text:
-                  STATUS_COLORS is the single source of truth for status colour
-                  and its pairs are light-mode literals, so re-tinting the label
-                  here would either duplicate that map or go unreadable on a
-                  dark surface. A chip also survives colour-blindness. */}
-              <div className="flex flex-none flex-col items-end gap-1">
-                <span className="tabular text-xs text-ink-1">
-                  {fmtMoney(e.baseSalary)}
-                  <span className="ml-0.5 text-[11px] text-ink-4">
-                    /{SALARY_TYPE_TH[e.salaryType] ?? e.salaryType.toLowerCase()}
+      {view === 'cards' ? (
+        employees.length === 0 ? (
+          empty
+        ) : (
+          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 2xl:grid-cols-5">
+            {employees.map((e) => (
+              <li key={e.id}>
+                <Link
+                  href={`/admin/employees/${e.id}/edit`}
+                  className="surface block h-full overflow-hidden transition hover:shadow-hero focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400"
+                >
+                  <Portrait
+                    name={e.nickname ?? e.firstName}
+                    src={(e.photoKey && photoUrls.get(e.photoKey)) || null}
+                    className="aspect-[4/5] w-full"
+                  />
+                  <div className="space-y-1 p-3 sm:p-4">
+                    <p className="font-display text-base font-semibold leading-snug text-ink-1">
+                      {e.nickname ?? e.firstName}
+                    </p>
+                    <p className="text-sm leading-snug text-ink-2">
+                      {e.firstName} {e.lastName}
+                    </p>
+                    <p className="text-xs text-ink-3">
+                      {e.branch.name}
+                      {e.department?.name ? ` · ${e.department.name}` : ''}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-1">
+                      <StatusBadge status={STATUS_KIND[e.status] ?? 'neutral'}>
+                        {STATUS_LABEL[e.status] ?? e.status}
+                      </StatusBadge>
+                      <span className="tabular text-xs text-ink-2">
+                        {fmtMoney(e.baseSalary)}/
+                        {SALARY_TYPE_TH[e.salaryType] ?? e.salaryType.toLowerCase()}
+                      </span>
+                    </div>
+                    {showMissingScheduleBadge && missingIds.has(e.id) && (
+                      <p className="text-xs font-medium text-amber-800">ไม่มีตารางงาน</p>
+                    )}
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )
+      ) : (
+        <ResponsiveTable
+          columns={columns}
+          rows={employees}
+          rowKey={(e) => e.id}
+          actions={(e) => <RowAction href={`/admin/employees/${e.id}/edit`} />}
+          // Mobile is a directory of PEOPLE, not a transposed table. The default
+          // stacking made the name the value of a "ชื่อ" field — right-aligned,
+          // with the avatar stranded mid-card — and repeated five labels per
+          // record. Here the name is the heading, the labels are gone, and the
+          // whole row is the tap target, so a person costs ~68px instead of 227.
+          renderMobileRow={(e) => {
+            const url = e.photoKey ? photoUrls.get(e.photoKey) : undefined;
+            return (
+              <Link
+                href={`/admin/employees/${e.id}/edit`}
+                className="flex items-center gap-3 px-3 py-2.5 transition hover:bg-surface-hover"
+              >
+                <Avatar name={e.nickname ?? e.firstName} src={url ?? null} size="lg" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium text-ink-1">
+                    {e.firstName} {e.lastName}
+                    {e.nickname && <span className="font-normal text-ink-4"> ({e.nickname})</span>}
+                  </p>
+                  <p className="truncate text-xs text-ink-3">
+                    {e.branch.name}
+                    {e.department?.name ? ` · ${e.department.name}` : ''}
+                  </p>
+                  {showMissingScheduleBadge && missingIds.has(e.id) && (
+                    <p className="text-[11px] font-medium text-amber-800">ไม่มีตารางงาน</p>
+                  )}
+                </div>
+                {/* Salary + status stay a chip rather than coloured text:
+                    STATUS_COLORS is the single source of truth for status colour
+                    and its pairs are light-mode literals, so re-tinting the label
+                    here would either duplicate that map or go unreadable on a
+                    dark surface. A chip also survives colour-blindness. */}
+                <div className="flex flex-none flex-col items-end gap-1">
+                  <span className="tabular text-xs text-ink-1">
+                    {fmtMoney(e.baseSalary)}
+                    <span className="ml-0.5 text-[11px] text-ink-4">
+                      /{SALARY_TYPE_TH[e.salaryType] ?? e.salaryType.toLowerCase()}
+                    </span>
                   </span>
-                </span>
-                <StatusBadge status={STATUS_KIND[e.status] ?? 'neutral'}>
-                  {STATUS_LABEL[e.status] ?? e.status}
-                </StatusBadge>
-              </div>
-            </Link>
-          );
-        }}
-        empty={
-          <div className="surface">
-            <EmptyState
-              title={
-                status === 'archived'
-                  ? 'ยังไม่มีพนักงานพ้นสภาพ'
-                  : q || branchId || departmentId
-                    ? 'ไม่พบพนักงานที่ตรงกับตัวกรอง'
-                    : 'ยังไม่มีพนักงาน'
-              }
-              hint={noFilters ? 'เริ่มต้นด้วยการเพิ่มพนักงานคนแรก' : undefined}
-              action={
-                noFilters ? (
-                  <Link href="/admin/employees/new">
-                    <Button variant="secondary">+ เพิ่มพนักงานคนแรก</Button>
-                  </Link>
-                ) : undefined
-              }
-            />
-          </div>
-        }
-      />
+                  <StatusBadge status={STATUS_KIND[e.status] ?? 'neutral'}>
+                    {STATUS_LABEL[e.status] ?? e.status}
+                  </StatusBadge>
+                </div>
+              </Link>
+            );
+          }}
+          empty={empty}
+        />
+      )}
 
       <Pagination meta={meta} makeHref={pageHref} className="mt-4" />
     </div>

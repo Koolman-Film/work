@@ -1,6 +1,5 @@
 import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
-import { PageHeader } from '@/components/ui/page-header';
 import { canActOnEmployeeBranches, getPermittedBranches } from '@/lib/auth/branch-scope';
 import { requirePermission } from '@/lib/auth/check-permission';
 import { prisma } from '@/lib/db/prisma';
@@ -9,12 +8,13 @@ import { loadEmployeePayslipHistory } from '@/lib/payslip/history';
 import { resolveStoredImageUrl } from '@/lib/storage/signed-urls';
 import { loadEmployeeFormOptions } from '../../_load-options';
 import { archiveEmployee, deleteEmployee, updateEmployee } from '../../actions';
-import { EmployeeForm } from '../../employee-form';
+import { EMPLOYEE_FORM_ID, EmployeeForm } from '../../employee-form';
 import { PairingCard } from '../../pairing-card';
 import { DangerActions } from './danger-actions';
 import { EntitlementsSection } from './entitlements-section';
 import { LocaleDefaultCard } from './locale-default-card';
 import { PayslipHistorySection } from './payslip-history-section';
+import { ProfileHeader } from './profile-header';
 
 type Params = Promise<{ id: string }>;
 type SearchParams = Promise<{ error?: string; ok?: string; year?: string }>;
@@ -68,6 +68,9 @@ export default async function EditEmployeePage({
         archivedAt: true,
         inviteToken: true,
         inviteExpiresAt: true,
+        branch: { select: { name: true } },
+        department: { select: { name: true } },
+        workSchedule: { select: { name: true } },
         user: { select: { lineUserId: true, authUserId: true, locale: true } },
       },
     }),
@@ -106,10 +109,26 @@ export default async function EditEmployeePage({
 
   return (
     <div className="space-y-6 p-4">
-      <PageHeader
-        breadcrumb="พนักงาน"
-        title={`แก้ไข: ${emp.firstName} ${emp.lastName}`}
-        actions={<LineStatus lineUserId={emp.user.lineUserId} authUserId={emp.user.authUserId} />}
+      <ProfileHeader
+        // Remount after a save so the photo field starts from what was stored.
+        key={emp.photoKey ?? 'no-photo'}
+        employee={{
+          id: emp.id,
+          name: `${emp.firstName} ${emp.lastName}`.trim(),
+          nickname: emp.nickname,
+          status: emp.status,
+          photoKey: emp.photoKey,
+          hiredYmd: emp.hiredAt.toISOString().slice(0, 10),
+          branch: emp.branch.name,
+          department: emp.department?.name ?? null,
+          schedule: emp.workSchedule?.name ?? null,
+        }}
+        photoUrl={photoUrl}
+        formId={EMPLOYEE_FORM_ID}
+        todayYmd={new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Bangkok' })}
+        lineStatus={
+          <LineStatus lineUserId={emp.user.lineUserId} authUserId={emp.user.authUserId} />
+        }
       />
 
       {ok === '1' && (
@@ -155,8 +174,6 @@ export default async function EditEmployeePage({
           bankAccountNumber: emp.bankAccountNumber,
           bankAccountName: emp.bankAccountName,
           nationalId: emp.nationalId,
-          photoKey: emp.photoKey,
-          photoUrl,
         }}
         extraActions={
           // Archive + Delete are ConfirmDialog triggers (type="button") in the
