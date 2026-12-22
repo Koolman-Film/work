@@ -143,7 +143,7 @@ export default async function EditEmployeePage({
           baseSalary: String(emp.baseSalary),
           allowanceLabel: emp.allowanceLabel,
           allowanceAmount: String(emp.allowanceAmount),
-          defaultOtRateType: emp.defaultOtRateType,
+          defaultOtRateType: emp.defaultOtRateType === 'Legal' ? null : emp.defaultOtRateType,
           defaultOtRatePerHour: emp.defaultOtRatePerHour ? String(emp.defaultOtRatePerHour) : null,
           defaultOtMultiplier: emp.defaultOtMultiplier ? String(emp.defaultOtMultiplier) : null,
           status: emp.status,

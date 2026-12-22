@@ -50,7 +50,7 @@ vi.mock('@/lib/payroll/run', () => ({
   payrollRowDetail: vi.fn(),
 }));
 vi.mock('@/lib/inngest/events', () => ({ sendNotification: vi.fn() }));
-vi.mock('./adjustments/adjustment-schema', () => ({ readForm: vi.fn() }));
+vi.mock('./adjustments/adjustment-schema', () => ({ readLinesForm: vi.fn() }));
 
 const employeeFindMany = vi.fn(async (..._args: unknown[]) => [] as unknown[]);
 vi.mock('@/lib/db/prisma', () => ({

@@ -33,6 +33,7 @@ export type PayrollTotals = {
   /** Sum of `Payroll.incomeBase` across the month's payrolls. */
   incomeBase: Satang;
   incomeAllowance: Satang;
+  /** Sum of `Payroll.incomeOther` + `Payroll.incomeOt`. */
   incomeOther: Satang;
   /** Employee's own SSO deduction (`Payroll.deductSso`). */
   ssoEmployee: Satang;

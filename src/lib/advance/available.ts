@@ -3,8 +3,9 @@ import { prisma } from '@/lib/db/prisma';
 import { outstandingLeaveInWindow } from '@/lib/leave/outstanding-in-window';
 import { computeLiveLeaveCharges } from '@/lib/leave/recompute';
 import { windowMinutes } from '@/lib/leave/units';
-import { calcSso } from '@/lib/payroll/calc';
+import { calcSso, firstMonthBase } from '@/lib/payroll/calc';
 import { loadCutoffForEmployee } from '@/lib/payroll/cutoff-load';
+import { firstMonthDaysOff } from '@/lib/payroll/first-month';
 import { type AdvanceBalance, calculateAdvanceBalance } from './balance';
 import { payrollPeriodFor, periodEarnings } from './period-earnings';
 
@@ -37,6 +38,7 @@ export async function advanceBalanceFor(
       workScheduleId: true,
       hasSso: true,
       allowanceAmount: true,
+      hiredAt: true,
     },
   });
 
@@ -59,6 +61,8 @@ export async function advanceBalanceFor(
         ssoSalaryCap: true,
         ssoAmountCap: true,
         advanceMinRemaining: true,
+        workingDaysPerMonth: true,
+        firstMonthProrationFrom: true,
       },
     }),
     // "Active" matches the payroll sweep (run.ts): not ended, months left.
@@ -80,8 +84,28 @@ export async function advanceBalanceFor(
   // negative balance (§A0.2, the ฿27,450 case). The sweep stays unbounded on
   // purpose (payroll must still collect old debt); the WINDOW is applied to its
   // result below, so the cap only counts leave that hits THIS period's pay.
+  const todayYmd = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Bangkok' });
+  const currentPeriod = payrollPeriodFor(todayYmd, cutoff);
+  const currentMonth = currentPeriod.end.slice(0, 7);
+
+  // The salary this month's slip will actually carry: a mid-month hire must not
+  // draw against days they are not paid for. Same helpers as payroll/run.ts.
+  const fullBase = new Decimal(employee.baseSalary.toString());
+  const baseSalary =
+    employee.salaryType === 'Monthly'
+      ? firstMonthBase(
+          fullBase,
+          firstMonthDaysOff({
+            hiredYmd: employee.hiredAt.toISOString().slice(0, 10),
+            month: currentMonth,
+            from: cfg.firstMonthProrationFrom?.toISOString().slice(0, 10) ?? null,
+          }),
+          cfg.workingDaysPerMonth,
+        ).incomeBase
+      : fullBase;
+
   const ssoDeduction = employee.hasSso
-    ? calcSso(new Decimal(employee.baseSalary.toString()), {
+    ? calcSso(baseSalary, {
         ssoRate: cfg.ssoRate.toString(),
         ssoSalaryCap: cfg.ssoSalaryCap.toString(),
         ssoAmountCap: cfg.ssoAmountCap.toString(),
@@ -99,18 +123,31 @@ export async function advanceBalanceFor(
   // month depends on the cut-off rule, which that batch is what fetches. One extra
   // round-trip on a form/approval path is fine; report code must not loop this
   // helper (see the header).
-  const todayYmd = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Bangkok' });
-  const currentPeriod = payrollPeriodFor(todayYmd, cutoff);
-  const currentMonth = currentPeriod.end.slice(0, 7);
-  const adjustments = await prisma.payrollAdjustment.findMany({
-    where: {
-      employeeId,
-      deletedAt: null,
-      startMonth: { lte: currentMonth },
-      OR: [{ endMonth: null }, { endMonth: { gte: currentMonth } }],
-    },
-    select: { kind: true, amount: true },
-  });
+  const [adjustments, overtime] = await Promise.all([
+    prisma.payrollAdjustment.findMany({
+      where: {
+        employeeId,
+        deletedAt: null,
+        startMonth: { lte: currentMonth },
+        OR: [{ endMonth: null }, { endMonth: { gte: currentMonth } }],
+      },
+      select: { kind: true, amount: true },
+    }),
+    // Approved OT is on this period's payslip, so it raises the cap like เงินเพิ่ม.
+    prisma.overtimeEntry.findMany({
+      where: {
+        employeeId,
+        deletedAt: null,
+        status: 'Approved',
+        date: {
+          gte: new Date(`${currentPeriod.start}T00:00:00.000Z`),
+          lte: new Date(`${currentPeriod.end}T00:00:00.000Z`),
+        },
+      },
+      select: { computedAmount: true },
+    }),
+  ]);
+  const otIncome = overtime.reduce((sum, o) => sum + Number(o.computedAmount), 0);
   // Symmetric on purpose: เงินลด lowers the cap, เงินเพิ่ม raises it. The sum can
   // legitimately be NEGATIVE, and calculateAdvanceBalance no longer clamps it.
   const adjustmentNet = adjustments.reduce(
@@ -128,7 +165,8 @@ export async function advanceBalanceFor(
     currentPeriod.end,
   );
 
-  const monthlyDeductions = ssoDeduction + recurringDeduction + adjustmentNet + leaveDeduction;
+  const monthlyDeductions =
+    ssoDeduction + recurringDeduction + adjustmentNet + leaveDeduction - otIncome;
 
   let earnings: number | null = null;
   if (employee.salaryType !== 'Monthly') {
@@ -173,7 +211,7 @@ export async function advanceBalanceFor(
   }
 
   return calculateAdvanceBalance({
-    baseSalary: employee.baseSalary,
+    baseSalary: baseSalary.toString(),
     allowanceAmount: employee.allowanceAmount,
     minRemaining: cfg.advanceMinRemaining,
     salaryType: employee.salaryType,

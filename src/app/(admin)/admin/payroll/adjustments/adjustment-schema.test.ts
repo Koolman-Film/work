@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { frequencyOf, readForm } from './adjustment-schema';
+import { frequencyOf, readForm, readLinesForm } from './adjustment-schema';
 
 function fd(entries: Record<string, string>): FormData {
   const f = new FormData();
@@ -61,5 +61,39 @@ describe('frequencyOf', () => {
     expect(frequencyOf('2026-06', '2026-06')).toBe('once');
     expect(frequencyOf('2026-06', null)).toBe('monthly');
     expect(frequencyOf('2026-06', '2026-08')).toBe('range');
+  });
+});
+
+describe('readLinesForm', () => {
+  function lines(...rows: [kind: string, reason: string, amount: string][]): FormData {
+    const f = fd({ employeeId: BASE.employeeId, frequency: 'once', startMonth: '2026-12' });
+    for (const [kind, reason, amount] of rows) {
+      f.append('kind', kind);
+      f.append('reason', reason);
+      f.append('amount', amount);
+    }
+    return f;
+  }
+
+  it('pairs kind, reason and amount by position, sharing employee and month', () => {
+    const r = readLinesForm(
+      lines(['Income', 'คอมกรองแสง', '1500'], ['Deduction', 'วีซ่า 3/10', '500']),
+    );
+    expect(r.success && r.data).toMatchObject([
+      { kind: 'Income', reason: 'คอมกรองแสง', amount: '1500', endMonth: '2026-12' },
+      { kind: 'Deduction', reason: 'วีซ่า 3/10', amount: '500', endMonth: '2026-12' },
+    ]);
+  });
+
+  it('rejects everything when one line is bad, and says which', () => {
+    const r = readLinesForm(lines(['Income', 'คอม', '1500'], ['Income', 'คอม', '0']));
+    expect(r).toEqual({ success: false, error: 'รายการที่ 2: จำนวนเงินต้องมากกว่า 0' });
+  });
+
+  it('rejects misaligned or missing lines', () => {
+    const f = lines(['Income', 'คอม', '1500']);
+    f.append('amount', '99');
+    expect(readLinesForm(f).success).toBe(false);
+    expect(readLinesForm(lines()).success).toBe(false);
   });
 });

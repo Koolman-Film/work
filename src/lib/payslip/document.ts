@@ -35,6 +35,7 @@ export type NormalizedPayslipInput = {
     incomeAllowance: number;
     /** Custom label for the allowance line (Employee.allowanceLabel). Null → omit label override. */
     incomeAllowanceLabel: string | null;
+    incomeOt: number;
     incomeOther: number;
     deductSso: number;
     deductAdvance: number;
@@ -117,6 +118,9 @@ export function assemblePayslipDocument(input: NormalizedPayslipInput): PayslipD
       amount: buckets.incomeAllowance,
       detail: null,
     });
+  }
+  if (buckets.incomeOt !== 0) {
+    income.push({ key: 'ot', labelKey: 'income.ot', amount: buckets.incomeOt, detail: null });
   }
   const incomeAdjSum = incomeAdjustments.reduce((s, a) => s + a.amount, 0);
   if (incomeAdjustments.length > 0 && incomeAdjSum === buckets.incomeOther) {
@@ -253,7 +257,7 @@ export function assemblePayslipDocument(input: NormalizedPayslipInput): PayslipD
     meta,
     income: {
       lines: income,
-      total: buckets.incomeBase + buckets.incomeAllowance + buckets.incomeOther,
+      total: buckets.incomeBase + buckets.incomeAllowance + buckets.incomeOt + buckets.incomeOther,
     },
     deduct: {
       lines: deduct,
@@ -395,6 +399,7 @@ export async function getPayslipDocument(
       incomeBase: n(payroll.incomeBase),
       incomeAllowance: n(payroll.incomeAllowance),
       incomeAllowanceLabel: employee.allowanceLabel,
+      incomeOt: n(payroll.incomeOt),
       incomeOther: n(payroll.incomeOther),
       deductSso: n(payroll.deductSso),
       deductAdvance: n(payroll.deductAdvance),

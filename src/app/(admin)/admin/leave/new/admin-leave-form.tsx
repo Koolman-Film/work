@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
+import { SearchSelect } from '@/components/ui/search-select';
 import { adminCreateLeaveRequest } from '@/lib/leave/admin';
 import type { LeaveUnit } from '@/lib/leave/units';
 
@@ -118,11 +119,10 @@ export function AdminLeaveForm({ employees, leaveTypes }: Props) {
   return (
     <form onSubmit={onSubmit} className="space-y-4">
       <FormField label="พนักงาน" htmlFor="employeeId" required>
-        <select
+        <SearchSelect
           id="employeeId"
           value={employeeId}
           onChange={(e) => setEmployeeId(e.target.value)}
-          className="w-full rounded-md border border-line-strong px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
           required
         >
           <option value="">— เลือกพนักงาน —</option>
@@ -131,15 +131,14 @@ export function AdminLeaveForm({ employees, leaveTypes }: Props) {
               {e.label}
             </option>
           ))}
-        </select>
+        </SearchSelect>
       </FormField>
 
       <FormField label="ประเภทการลา" htmlFor="leaveTypeId" required>
-        <select
+        <SearchSelect
           id="leaveTypeId"
           value={leaveTypeId}
           onChange={(e) => setLeaveTypeId(e.target.value)}
-          className="w-full rounded-md border border-line-strong px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
           required
         >
           {leaveTypes.map((t) => (
@@ -148,7 +147,7 @@ export function AdminLeaveForm({ employees, leaveTypes }: Props) {
               {t.isPaid ? '' : ' (ไม่จ่าย)'}
             </option>
           ))}
-        </select>
+        </SearchSelect>
       </FormField>
 
       {allowedUnits.length > 1 && (

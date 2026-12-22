@@ -1,6 +1,5 @@
 'use server';
 
-import { Prisma } from '@prisma/client';
 import { revalidatePath } from 'next/cache';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -21,7 +20,8 @@ import {
   type RunResult,
   runPayrollDraft,
 } from '@/lib/payroll/run';
-import { readForm } from './adjustments/adjustment-schema';
+import { readLinesForm } from './adjustments/adjustment-schema';
+import { createAdjustmentLines } from './adjustments/create-lines';
 
 /** Self-fetches per batch. Publishing a month can mean 40+ slips, and each one
  *  is a Chromium render — firing them all at once would stampede our own
@@ -336,31 +336,12 @@ export async function createRowAdjustment(formData: FormData) {
   const month = String(formData.get('month') || formData.get('startMonth') || '');
   if (!MONTH_RE.test(month)) redirect('/admin/payroll');
 
-  const parsed = readForm(formData);
+  const parsed = readLinesForm(formData);
   if (!parsed.success) {
     back(month, `เพิ่มรายการไม่สำเร็จ: ${parsed.error}`);
   }
-  const data = parsed.data;
-
-  const created = await prisma.payrollAdjustment.create({
-    data: {
-      employeeId: data.employeeId,
-      kind: data.kind,
-      reason: data.reason,
-      amount: new Prisma.Decimal(data.amount),
-      startMonth: data.startMonth,
-      endMonth: data.endMonth,
-      note: data.note,
-    },
-  });
-  auditLog({
-    actorId: user.id,
-    action: 'payrollAdjustment.create',
-    entityType: 'PayrollAdjustment',
-    entityId: created.id,
-    after: { ...data },
-    metadata: { source: 'admin-ui', via: 'payroll-row-modal' },
-  });
+  const lines = parsed.data;
+  await createAdjustmentLines(lines, user.id, { source: 'admin-ui', via: 'payroll-row-modal' });
 
   // Defect 3: the adjustment above is already committed — a throw (or a
   // `busy` lock-contention result) from the recalculation below must NEVER
@@ -383,7 +364,11 @@ export async function createRowAdjustment(formData: FormData) {
   }
 
   revalidatePath('/admin/payroll/adjustments');
-  const label = `${data.kind === 'Income' ? 'เงินเพิ่ม' : 'เงินลด'} "${data.reason}"`;
+  const [first] = lines;
+  const label =
+    lines.length === 1 && first
+      ? `${first.kind === 'Income' ? 'เงินเพิ่ม' : 'เงินลด'} "${first.reason}"`
+      : ` ${lines.length} รายการ`;
   if (recalcPending) {
     back(
       month,

@@ -26,61 +26,99 @@ function money(label: string, min: number) {
     }, `${label}: ต้องอยู่ระหว่าง ${min.toLocaleString()}–${MONEY_MAX.toLocaleString()}`);
 }
 
-export const payrollMoneySchema = z.object({
-  // SSO. Rate entered as a percent (0–100, ≤2 dp); stored as a /100 fraction.
-  ssoRatePercent: z
+/** An OT rate: 1.00–9.99, up to 2 decimals. */
+function multiplier(label: string) {
+  return z
     .string()
     .trim()
-    .refine((s) => /^\d+(\.\d{1,2})?$/.test(s), 'อัตราประกันสังคม: ต้องเป็นตัวเลข (ทศนิยมไม่เกิน 2 ตำแหน่ง)')
-    .refine((s) => {
-      const n = Number(s);
-      return n >= 0 && n <= 100;
-    }, 'อัตราประกันสังคม: ต้องอยู่ระหว่าง 0–100%'),
-  ssoSalaryCap: money('เพดานเงินเดือน (ประกันสังคม)', 0.01),
-  ssoAmountCap: money('เพดานเงินสมทบ (ประกันสังคม)', 0.01),
-  // OT.
-  otMultiplier: z
-    .string()
-    .trim()
-    .refine((s) => /^\d+(\.\d{1,2})?$/.test(s), 'ตัวคูณ OT: ต้องเป็นตัวเลข (ทศนิยมไม่เกิน 2 ตำแหน่ง)')
+    .refine((s) => /^\d+(\.\d{1,2})?$/.test(s), `${label}: ต้องเป็นตัวเลข (ทศนิยมไม่เกิน 2 ตำแหน่ง)`)
     .refine((s) => {
       const n = Number(s);
       return n >= 1 && n <= 9.99;
-    }, 'ตัวคูณ OT: ต้องอยู่ระหว่าง 1.00–9.99'),
-  workingDaysPerMonth: z.coerce.number().int('วันทำงาน/เดือน: ต้องเป็นจำนวนเต็ม').min(1).max(31),
-  otThresholdMinutes: z.coerce.number().int('เกณฑ์นาที OT: ต้องเป็นจำนวนเต็ม').min(0).max(480),
-  // Deductions.
-  absentDeductionPerDay: money('หักขาดงาน/วัน', 0),
-  lateDeduction: money('หักมาสาย', 0),
-  earlyLeaveDeduction: money('หักออกก่อนเวลา', 0),
-  // Cash-advance limits.
-  advanceMinRemaining: money('ขั้นต่ำเงินคงเหลือ (เบิกล่วงหน้า)', 0),
-  // Bounded at 27 rather than 28+: the window ends ON cutoffDay (max 28), and a
-  // window that long would block essentially every day of the month. Keeping the
-  // ceiling below the cutoff's own bound makes "blocked all month" unreachable
-  // by configuration alone.
-  // Ceiling on over-quota LEAVE recovered per payroll month, as a percent of
-  // base salary. 0 = no cap (collect everything), NOT "collect nothing".
-  leaveDeductMaxPercent: z.coerce
-    .number()
-    .int('เพดานหักวันลา: ต้องเป็นจำนวนเต็ม')
-    .min(0, 'เพดานหักวันลา: ต้องไม่ติดลบ')
-    .max(100, 'เพดานหักวันลา: ต้องไม่เกิน 100%'),
-  advanceBlackoutDays: z.coerce
-    .number()
-    .int('ช่วงห้ามเบิก: ต้องเป็นจำนวนเต็ม')
-    .min(0, 'ช่วงห้ามเบิก: ต้องไม่ติดลบ')
-    .max(27, 'ช่วงห้ามเบิก: ต้องไม่เกิน 27 วัน'),
-  // Master switch for derived absence. Empty string (the default state of the
-  // form field) means OFF — not "today" — so an admin who never touches this
-  // field can never switch the feature on by saving some other setting.
-  absenceDerivedFrom: z
+    }, `${label}: ต้องอยู่ระหว่าง 1.00–9.99`);
+}
+
+/** A day of the month, or blank (= null = not set). */
+function dayOfMonth(label: string) {
+  return z
     .string()
     .trim()
-    .regex(/^(\d{4}-\d{2}-\d{2})?$/, 'วันเริ่มคิดขาดงาน: ต้องเป็นวันที่ (YYYY-MM-DD) หรือเว้นว่าง')
+    .regex(/^(|[1-9]|[12]\d|3[01])$/, `${label}: ต้องเป็นวันที่ 1–31 หรือเว้นว่าง`)
     .optional()
-    .default(''),
-});
+    .default('')
+    .transform((s) => (s === '' ? null : Number(s)));
+}
+
+const optionalDate = (label: string) =>
+  z
+    .string()
+    .trim()
+    .regex(/^(\d{4}-\d{2}-\d{2})?$/, `${label}: ต้องเป็นวันที่ (YYYY-MM-DD) หรือเว้นว่าง`)
+    .optional()
+    .default('');
+
+export const payrollMoneySchema = z
+  .object({
+    // SSO. Rate entered as a percent (0–100, ≤2 dp); stored as a /100 fraction.
+    ssoRatePercent: z
+      .string()
+      .trim()
+      .refine(
+        (s) => /^\d+(\.\d{1,2})?$/.test(s),
+        'อัตราประกันสังคม: ต้องเป็นตัวเลข (ทศนิยมไม่เกิน 2 ตำแหน่ง)',
+      )
+      .refine((s) => {
+        const n = Number(s);
+        return n >= 0 && n <= 100;
+      }, 'อัตราประกันสังคม: ต้องอยู่ระหว่าง 0–100%'),
+    ssoSalaryCap: money('เพดานเงินเดือน (ประกันสังคม)', 0.01),
+    ssoAmountCap: money('เพดานเงินสมทบ (ประกันสังคม)', 0.01),
+    // OT.
+    otMultiplier: multiplier('ตัวคูณ OT วันทำงาน'),
+    otHolidayWorkMultiplier: multiplier('ตัวคูณทำงานวันหยุด'),
+    otHolidayOtMultiplier: multiplier('ตัวคูณ OT วันหยุด'),
+    workingDaysPerMonth: z.coerce.number().int('วันทำงาน/เดือน: ต้องเป็นจำนวนเต็ม').min(1).max(31),
+    otThresholdMinutes: z.coerce.number().int('เกณฑ์นาที OT: ต้องเป็นจำนวนเต็ม').min(0).max(480),
+    // Deductions.
+    absentDeductionPerDay: money('หักขาดงาน/วัน', 0),
+    lateDeduction: money('หักมาสาย', 0),
+    earlyLeaveDeduction: money('หักออกก่อนเวลา', 0),
+    // Cash-advance limits.
+    advanceMinRemaining: money('ขั้นต่ำเงินคงเหลือ (เบิกล่วงหน้า)', 0),
+    // Bounded at 27 rather than 28+: the window ends ON cutoffDay (max 28), and a
+    // window that long would block essentially every day of the month. Keeping the
+    // ceiling below the cutoff's own bound makes "blocked all month" unreachable
+    // by configuration alone.
+    // Ceiling on over-quota LEAVE recovered per payroll month, as a percent of
+    // base salary. 0 = no cap (collect everything), NOT "collect nothing".
+    leaveDeductMaxPercent: z.coerce
+      .number()
+      .int('เพดานหักวันลา: ต้องเป็นจำนวนเต็ม')
+      .min(0, 'เพดานหักวันลา: ต้องไม่ติดลบ')
+      .max(100, 'เพดานหักวันลา: ต้องไม่เกิน 100%'),
+    advanceBlackoutDays: z.coerce
+      .number()
+      .int('ช่วงห้ามเบิก: ต้องเป็นจำนวนเต็ม')
+      .min(0, 'ช่วงห้ามเบิก: ต้องไม่ติดลบ')
+      .max(27, 'ช่วงห้ามเบิก: ต้องไม่เกิน 27 วัน'),
+    // Master switch for derived absence. Empty string (the default state of the
+    // form field) means OFF — not "today" — so an admin who never touches this
+    // field can never switch the feature on by saving some other setting.
+    absenceDerivedFrom: optionalDate('วันเริ่มคิดขาดงาน'),
+    // First-month proration, same blank = OFF rule.
+    firstMonthProrationFrom: optionalDate('วันเริ่มคิดเงินเดือนเดือนแรกตามวัน'),
+    // Days of the month employees may request an advance. Both blank = any day.
+    advanceFromDay: dayOfMonth('วันแรกที่กดเบิกได้'),
+    advanceToDay: dayOfMonth('วันสุดท้ายที่กดเบิกได้'),
+  })
+  .superRefine((d, ctx) => {
+    const { advanceFromDay: from, advanceToDay: to } = d;
+    if ((from === null) !== (to === null)) {
+      ctx.addIssue({ code: 'custom', message: 'วันที่กดเบิกได้: กรุณาใส่ทั้งวันแรกและวันสุดท้าย หรือเว้นว่างทั้งคู่' });
+    } else if (from !== null && to !== null && from > to) {
+      ctx.addIssue({ code: 'custom', message: 'วันที่กดเบิกได้: วันแรกต้องไม่เกินวันสุดท้าย' });
+    }
+  });
 
 export type PayrollMoneyInput = z.infer<typeof payrollMoneySchema>;
 
@@ -91,6 +129,8 @@ export function toPayrollConfigData(input: PayrollMoneyInput): Prisma.PayrollCon
     ssoSalaryCap: new Prisma.Decimal(input.ssoSalaryCap),
     ssoAmountCap: new Prisma.Decimal(input.ssoAmountCap),
     otMultiplier: new Prisma.Decimal(input.otMultiplier),
+    otHolidayWorkMultiplier: new Prisma.Decimal(input.otHolidayWorkMultiplier),
+    otHolidayOtMultiplier: new Prisma.Decimal(input.otHolidayOtMultiplier),
     workingDaysPerMonth: input.workingDaysPerMonth,
     otThresholdMinutes: input.otThresholdMinutes,
     absentDeductionPerDay: new Prisma.Decimal(input.absentDeductionPerDay),
@@ -101,8 +141,11 @@ export function toPayrollConfigData(input: PayrollMoneyInput): Prisma.PayrollCon
     leaveDeductMaxPercent: input.leaveDeductMaxPercent,
     // Empty => null => feature OFF. Parsed as UTC midnight to match @db.Date,
     // which every other date column in this schema stores that way.
-    absenceDerivedFrom: input.absenceDerivedFrom
-      ? new Date(`${input.absenceDerivedFrom}T00:00:00.000Z`)
-      : null,
+    absenceDerivedFrom: dateOrNull(input.absenceDerivedFrom),
+    firstMonthProrationFrom: dateOrNull(input.firstMonthProrationFrom),
+    advanceFromDay: input.advanceFromDay,
+    advanceToDay: input.advanceToDay,
   };
 }
+
+const dateOrNull = (ymd: string) => (ymd ? new Date(`${ymd}T00:00:00.000Z`) : null);

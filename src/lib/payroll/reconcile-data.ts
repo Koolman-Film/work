@@ -31,6 +31,7 @@ export type ReconciliationView = {
 const PAY_SELECT = {
   incomeBase: true,
   incomeAllowance: true,
+  incomeOt: true,
   incomeOther: true,
   deductSso: true,
   deductAdvance: true,
@@ -48,6 +49,7 @@ function toBreakdown(p: PaySelectResult): PayrollBreakdown {
   return {
     incomeBase: p.incomeBase.toNumber(),
     incomeAllowance: p.incomeAllowance.toNumber(),
+    incomeOt: p.incomeOt.toNumber(),
     incomeOther: p.incomeOther.toNumber(),
     deductSso: p.deductSso.toNumber(),
     deductAdvance: p.deductAdvance.toNumber(),

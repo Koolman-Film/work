@@ -27,11 +27,10 @@
  *   - Monthly salary only. Daily / Hourly throw 'unsupported-salary-type'.
  *   - Attendance deductions are FLAT per-row (configurable on
  *     PayrollConfig). Per-minute precision is a Phase-2 polish.
- *   - No OT calculation yet — `otMultiplier` is in the config for the
- *     future. OT rows aren't even in AttType.
- *   - No proration for mid-month start/end — full month assumed. The
- *     calc-time will let us add a proration helper later without
- *     changing the function signature.
+ *   - OT arrives already priced (OvertimeEntry.computedAmount, frozen when an
+ *     admin approved it) and is summed into its own bucket.
+ *   - First month: the caller passes how many days to take off the salary
+ *     (first-month.ts). A mid-month LEAVER still gets a full month.
  *   - **Leave deductions (deductLeave):** over-quota leave amounts that
  *     were frozen at leave-approval time (LeaveRequest.deductAmount).
  *     The future payroll pipeline MUST sweep:
@@ -137,6 +136,11 @@ export type AdvanceForPayroll = {
   amount: string | number | Decimal;
 };
 
+/** One approved OvertimeEntry, priced and frozen at approval. */
+export type OvertimeForPayroll = {
+  amount: string | number | Decimal;
+};
+
 export type RecurringDeductionForPayroll = {
   monthlyAmount: string | number | Decimal;
 };
@@ -225,6 +229,13 @@ export type CalcInput = {
    */
   derivedAbsentDays?: number;
   /**
+   * Days before the hire date to take off this month's salary, from
+   * `firstMonthDaysOff`. Omit → 0, a full month.
+   */
+  firstMonthDaysOff?: number;
+  /** Approved OT dated inside this employee's own pay period. Omit → none. */
+  overtime?: readonly OvertimeForPayroll[];
+  /**
    * Earnings/deductions applicable to this month. Omit for none — both
    * incomeOther and deductOther will be 0.
    */
@@ -243,6 +254,8 @@ export type CalcBreakdown = {
   lateCount: number;
   /** How many `EarlyLeave` rows contributed. */
   earlyLeaveCount: number;
+  /** Set only when the salary was reduced for a mid-month start. */
+  firstMonth: { daysOff: number; perDay: Decimal; fullBase: Decimal } | null;
   sso: {
     cappedBase: Decimal;
     rate: Decimal;
@@ -274,6 +287,8 @@ export type PayrollDraft = {
   incomeBase: Decimal;
   /** The allowance, kept out of incomeOther so the payslip can name it. */
   incomeAllowance: Decimal;
+  /** Approved OT for the period. Outside the SSO base: OT is not ค่าจ้าง. */
+  incomeOt: Decimal;
   incomeOther: Decimal;
 
   deductSso: Decimal;
@@ -425,6 +440,22 @@ export function calcSso(
   return calcSsoParts(baseSalary, config).applied;
 }
 
+/**
+ * A month's base salary with `daysOff` days taken off, never below zero.
+ * Shared with the advance cap (advance/available.ts) so a new hire cannot draw
+ * against salary the payslip will not contain.
+ */
+export function firstMonthBase(
+  baseSalary: Decimal,
+  daysOff: number,
+  workingDaysPerMonth?: number | null,
+): { incomeBase: Decimal; perDay: Decimal } {
+  const perDay = dailyRateFor({ salaryType: 'Monthly', baseSalary }, 0, workingDaysPerMonth);
+  if (daysOff <= 0) return { incomeBase: baseSalary, perDay };
+  const incomeBase = Decimal.max(0, baseSalary.minus(perDay.times(daysOff))).toDecimalPlaces(2);
+  return { incomeBase, perDay };
+}
+
 // ─── Public entry point ──────────────────────────────────────────────────
 
 export function calcPayroll(input: CalcInput): PayrollDraft {
@@ -437,10 +468,18 @@ export function calcPayroll(input: CalcInput): PayrollDraft {
 
   const baseSalary = toDec(input.employee.baseSalary);
 
-  // Income.
-  // V1: incomeBase = full month base; no proration. incomeOther = the sum
-  // of Income-kind adjustments (เงินเพิ่ม) the caller selected for this month.
-  const incomeBase = baseSalary;
+  // Income. incomeBase is the full salary except in a mid-month hire's first
+  // month. The SSO base below follows it, since contributions are charged on
+  // wages actually paid; the DAY RATE deliberately stays on the full salary.
+  const daysOff = Math.max(0, Math.trunc(input.firstMonthDaysOff ?? 0));
+  const { incomeBase, perDay: firstMonthPerDay } = firstMonthBase(
+    baseSalary,
+    daysOff,
+    input.config.workingDaysPerMonth,
+  );
+  const incomeOt = sumDec((input.overtime ?? []).map((o) => ({ value: o.amount }))).toDecimalPlaces(
+    2,
+  );
   const incomeAllowance = toDec(input.employee.allowanceAmount).toDecimalPlaces(2);
   const adjustments = input.adjustments ?? [];
   const incomeOther = sumDec(
@@ -466,7 +505,7 @@ export function calcPayroll(input: CalcInput): PayrollDraft {
 
   // SSO deduction — compute parts once, use `.applied` as the bucket.
   const ssoParts = input.employee.hasSso
-    ? calcSsoParts(baseSalary, input.config)
+    ? calcSsoParts(incomeBase, input.config)
     : {
         cappedBase: new Decimal(0),
         rate: toDec(input.config.ssoRate),
@@ -560,6 +599,7 @@ export function calcPayroll(input: CalcInput): PayrollDraft {
 
   const netPay = incomeBase
     .plus(incomeAllowance)
+    .plus(incomeOt)
     .plus(incomeOther)
     .minus(deductSso)
     .minus(deductAdvance)
@@ -574,6 +614,7 @@ export function calcPayroll(input: CalcInput): PayrollDraft {
     absentCount,
     lateCount,
     earlyLeaveCount,
+    firstMonth: daysOff > 0 ? { daysOff, perDay: firstMonthPerDay, fullBase: baseSalary } : null,
     sso: ssoParts,
     attendance: {
       absent: {
@@ -620,6 +661,7 @@ export function calcPayroll(input: CalcInput): PayrollDraft {
     employeeId: input.employee.id,
     incomeBase: incomeBase.toDecimalPlaces(2),
     incomeAllowance,
+    incomeOt,
     incomeOther,
     deductSso,
     deductAdvance,

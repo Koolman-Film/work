@@ -7,8 +7,9 @@ import { type ActionResult, ConfirmDialog } from '@/components/ui/confirm-dialog
 import { Dialog } from '@/components/ui/dialog';
 import { DialogFooter } from '@/components/ui/dialog-footer';
 import { FormField } from '@/components/ui/form-field';
-import { Input } from '@/components/ui/input';
 import { MonthPicker } from '@/components/ui/month-picker';
+import type { ReasonSuggestions } from './adjustments/_reason-options';
+import { AdjustmentLines } from './adjustments/adjustment-lines';
 
 /**
  * Per-row "เพิ่ม/ลด" action on the payroll run table.
@@ -36,6 +37,7 @@ type Props = {
   month: string;
   monthLabel: string;
   adjustments: RowAdjustment[];
+  reasonSuggestions: ReasonSuggestions;
   createAction: (formData: FormData) => Promise<void>;
   deleteAction: (id: string, month: string) => Promise<ActionResult>;
 };
@@ -71,10 +73,12 @@ export function RowAdjust({
   month,
   monthLabel,
   adjustments,
+  reasonSuggestions,
   createAction,
   deleteAction,
 }: Props) {
   const [open, setOpen] = useState(false);
+  const [formRun, setFormRun] = useState(0);
   const [frequency, setFrequency] = useState<'once' | 'monthly' | 'range'>('once');
 
   return (
@@ -98,7 +102,7 @@ export function RowAdjust({
         open={open}
         onClose={() => setOpen(false)}
         title={`เงินเพิ่ม/เงินลด — ${employeeName}`}
-        className="sm:max-w-lg"
+        className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl"
       >
         <p className="mt-1 text-xs text-ink-3">งวด {monthLabel}</p>
 
@@ -145,7 +149,16 @@ export function RowAdjust({
         )}
 
         {/* Quick-add */}
-        <form action={createAction} className="relative mt-4 space-y-4">
+        <form
+          action={createAction}
+          // React resets the form once the save finishes: start again on one
+          // empty line, or the saved lines would sit there ready to be sent twice.
+          onReset={() => {
+            setFormRun((n) => n + 1);
+            setFrequency('once');
+          }}
+          className="relative mt-4 space-y-4"
+        >
           <input type="hidden" name="employeeId" value={employeeId} />
           {/* `month` drives readMonth() in createRowAdjustment (recompute + redirect
               target); `startMonth` is the adjustment's own start (schema). Both are
@@ -154,55 +167,7 @@ export function RowAdjust({
           <input type="hidden" name="startMonth" value={month} />
           <input type="hidden" name="frequency" value={frequency} />
 
-          <div className="flex gap-4">
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="radio"
-                name="kind"
-                value="Income"
-                defaultChecked
-                className="h-4 w-4 border-line-strong text-primary-600 focus:ring-primary-500"
-              />
-              <span className="font-medium text-emerald-700">เงินเพิ่ม</span>
-            </label>
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="radio"
-                name="kind"
-                value="Deduction"
-                className="h-4 w-4 border-line-strong text-primary-600 focus:ring-primary-500"
-              />
-              <span className="font-medium text-red-700">เงินลด</span>
-            </label>
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <FormField label="รายการ" htmlFor={`reason-${employeeId}`} required>
-              <Input
-                id={`reason-${employeeId}`}
-                name="reason"
-                required
-                maxLength={200}
-                placeholder="เช่น ค่าคอมมิชชั่น"
-                data-autofocus
-              />
-            </FormField>
-            <FormField label="จำนวนเงิน (บาท)" htmlFor={`amount-${employeeId}`} required>
-              {/* text + inputMode (not type=number): Safari lets arbitrary text
-                  into number inputs; pattern enforces digits + up to 2 decimals
-                  at submit, the same rule the Zod schema re-checks server-side. */}
-              <Input
-                id={`amount-${employeeId}`}
-                name="amount"
-                type="text"
-                inputMode="decimal"
-                pattern="\d+(\.\d{1,2})?"
-                title="ตัวเลข เช่น 1500 หรือ 1500.50"
-                placeholder="0.00"
-                required
-              />
-            </FormField>
-          </div>
+          <AdjustmentLines key={formRun} suggestions={reasonSuggestions} dialogAutofocus />
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <FormField

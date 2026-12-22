@@ -42,6 +42,7 @@ import {
   publishPayrollAction,
   resendPayslipNotificationAction,
 } from './actions';
+import { loadReasonSuggestions } from './adjustments/_reason-options';
 import { RowAdjust, type RowAdjustment } from './row-adjust';
 import { type FrozenSlipVM, RowDetail } from './row-detail';
 import { RunActionForm } from './run-action-form';
@@ -156,19 +157,21 @@ export default async function PayrollRunPage({ searchParams }: { searchParams: S
       )
     : rows;
 
-  const [activeEmployees, options, cutoff, accountingGroups, cutoffRules] = await Promise.all([
-    prisma.employee.count({ where: { status: { not: 'Archived' } } }),
-    // Payroll's branch filter is out of scope for B5 (no `permitted` here) —
-    // pass 'all' to preserve current unfiltered behavior.
-    loadReportFilterOptions('all'),
-    // Same cutoff the reports pages resolve their period from, so the range
-    // shown here is provably the identical window (C8).
-    loadReportCutoff(branchId),
-    // Account groups (ค่าใช้จ่ายบริษัท / จ่ายแทน-รับคืน) for the group filter —
-    // payroll-only, so the option list is loaded here, not in ReportFilters.
-    loadAccountingGroupOptions(),
-    loadCutoffRules(),
-  ]);
+  const [activeEmployees, options, cutoff, accountingGroups, cutoffRules, reasonSuggestions] =
+    await Promise.all([
+      prisma.employee.count({ where: { status: { not: 'Archived' } } }),
+      // Payroll's branch filter is out of scope for B5 (no `permitted` here) —
+      // pass 'all' to preserve current unfiltered behavior.
+      loadReportFilterOptions('all'),
+      // Same cutoff the reports pages resolve their period from, so the range
+      // shown here is provably the identical window (C8).
+      loadReportCutoff(branchId),
+      // Account groups (ค่าใช้จ่ายบริษัท / จ่ายแทน-รับคืน) for the group filter —
+      // payroll-only, so the option list is loaded here, not in ReportFilters.
+      loadAccountingGroupOptions(),
+      loadCutoffRules(),
+      loadReasonSuggestions(),
+    ]);
   // The concrete cutoff window this "month" covers (e.g. 27 พ.ค. – 26 มิ.ย.),
   // surfaced so it visibly matches the report period. Same in-range guard as
   // resolveReportPeriod (reports/period.ts) so an out-of-range/absent cutoff
@@ -193,6 +196,7 @@ export default async function PayrollRunPage({ searchParams }: { searchParams: S
   const frozenOf = (r: (typeof rows)[number]): FrozenSlipVM => ({
     incomeBase: r.incomeBase.toFixed(2),
     incomeAllowance: r.incomeAllowance.toFixed(2),
+    incomeOt: r.incomeOt.toFixed(2),
     incomeOther: r.incomeOther.toFixed(2),
     deductSso: r.deductSso.toFixed(2),
     deductAttendance: r.deductAttendance.toFixed(2),
@@ -219,6 +223,7 @@ export default async function PayrollRunPage({ searchParams }: { searchParams: S
         return (
           r.incomeBase.toFixed(2) !== f.incomeBase.toFixed(2) ||
           r.incomeAllowance.toFixed(2) !== f.incomeAllowance.toFixed(2) ||
+          r.incomeOt.toFixed(2) !== f.incomeOt.toFixed(2) ||
           r.incomeOther.toFixed(2) !== f.incomeOther.toFixed(2) ||
           r.deductSso.toFixed(2) !== f.deductSso.toFixed(2) ||
           r.deductAdvance.toFixed(2) !== f.deductAdvance.toFixed(2) ||
@@ -665,6 +670,7 @@ export default async function PayrollRunPage({ searchParams }: { searchParams: S
                 month={month}
                 monthLabel={monthLabelTh(month)}
                 adjustments={adjByEmployee.get(r.employeeId) ?? []}
+                reasonSuggestions={reasonSuggestions}
                 createAction={createRowAdjustment}
                 deleteAction={deleteRowAdjustment}
               />

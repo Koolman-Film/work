@@ -30,6 +30,7 @@ import { loadCutoffForEmployee } from '@/lib/payroll/cutoff-load';
 import { advanceBalanceFor } from './available';
 import { isOverCap } from './balance';
 import { isInAdvanceBlackout } from './blackout';
+import { advanceRequestWindow, isInsideRequestWindow } from './request-window';
 
 /** Same display-name policy as leave/actions.ts — prefer nickname, fall
  *  back to full name. Kept as a per-file helper rather than a shared util
@@ -60,6 +61,7 @@ export type SubmitAdvanceResult =
         | 'pending-exists'
         | 'over-cap'
         | 'blackout'
+        | 'outside-days'
         | 'db-error';
       message: string;
     };
@@ -131,11 +133,21 @@ export async function submitCashAdvance(input: SubmitInput): Promise<SubmitAdvan
   // Blocks REQUESTING only. Admin approval is untouched, or requests already in
   // flight would strand for the length of the window.
   const [blackoutCfg, cutoff] = await Promise.all([
-    prisma.payrollConfig.findFirst({ select: { advanceBlackoutDays: true } }),
+    prisma.payrollConfig.findFirst({
+      select: { advanceBlackoutDays: true, advanceFromDay: true, advanceToDay: true },
+    }),
     loadCutoffForEmployee(employee.id),
   ]);
   if (blackoutCfg) {
     const todayYmd = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Bangkok' });
+    const requestWindow = advanceRequestWindow(blackoutCfg);
+    if (requestWindow && !isInsideRequestWindow(todayYmd, requestWindow)) {
+      return {
+        ok: false,
+        code: 'outside-days',
+        message: t('errors.outsideDays', requestWindow),
+      };
+    }
     if (isInAdvanceBlackout(todayYmd, cutoff, blackoutCfg.advanceBlackoutDays)) {
       return {
         ok: false,

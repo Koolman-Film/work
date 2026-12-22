@@ -20,6 +20,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { DateRangeField } from '@/components/ui/date-range-field';
+import { SearchSelect } from '@/components/ui/search-select';
 import { ACTION_LABELS, ENTITY_TYPE_LABELS } from '@/lib/audit/labels';
 
 type AuditFiltersProps = {
@@ -32,9 +33,6 @@ type AuditFiltersProps = {
   };
   actors: { id: string; label: string }[];
 };
-
-const selectClassName =
-  'max-w-[200px] rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100';
 
 export function AuditFilters({ initial, actors }: AuditFiltersProps) {
   const router = useRouter();
@@ -63,36 +61,47 @@ export function AuditFilters({ initial, actors }: AuditFiltersProps) {
   return (
     <form onSubmit={handleSubmit} className="mb-4 space-y-3">
       <div className="flex flex-wrap items-end gap-2">
-        <label className="flex flex-col gap-1 text-xs text-ink-3">
-          ผู้กระทำ
-          <select name="actor" defaultValue={initial.actor ?? ''} className={selectClassName}>
+        <div className="flex flex-col gap-1 text-xs text-ink-3">
+          <span>ผู้กระทำ</span>
+          <SearchSelect
+            aria-label="ผู้กระทำ"
+            name="actor"
+            defaultValue={initial.actor ?? ''}
+            className="w-52"
+          >
             <option value="">ทั้งหมด</option>
             {actors.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.label}
               </option>
             ))}
-          </select>
-        </label>
+          </SearchSelect>
+        </div>
 
-        <label className="flex flex-col gap-1 text-xs text-ink-3">
-          การกระทำ
-          <select name="action" defaultValue={initial.action ?? ''} className={selectClassName}>
+        <div className="flex flex-col gap-1 text-xs text-ink-3">
+          <span>การกระทำ</span>
+          <SearchSelect
+            aria-label="การกระทำ"
+            name="action"
+            defaultValue={initial.action ?? ''}
+            className="w-52"
+          >
             <option value="">ทั้งหมด</option>
             {Object.entries(ACTION_LABELS).map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
               </option>
             ))}
-          </select>
-        </label>
+          </SearchSelect>
+        </div>
 
-        <label className="flex flex-col gap-1 text-xs text-ink-3">
-          ประเภทรายการ
-          <select
+        <div className="flex flex-col gap-1 text-xs text-ink-3">
+          <span>ประเภทรายการ</span>
+          <SearchSelect
+            aria-label="ประเภทรายการ"
             name="entityType"
             defaultValue={initial.entityType ?? ''}
-            className={selectClassName}
+            className="w-52"
           >
             <option value="">ทั้งหมด</option>
             {Object.entries(ENTITY_TYPE_LABELS).map(([value, label]) => (
@@ -100,8 +109,8 @@ export function AuditFilters({ initial, actors }: AuditFiltersProps) {
                 {label}
               </option>
             ))}
-          </select>
-        </label>
+          </SearchSelect>
+        </div>
 
         <div className="flex flex-col gap-1 text-xs text-ink-3">
           <span>ช่วงวันที่</span>

@@ -40,6 +40,7 @@ import {
   type PayrollDraft,
 } from './calc';
 import { loadCutoffRules } from './cutoff-load';
+import { firstMonthDaysOff } from './first-month';
 import { lockPayrollMonth, withMonthLockRetry } from './month-lock';
 import type { PenaltyKindKey, SettlementDays } from './penalty-settlement';
 import { loadSettlementsForMonth, type MonthSettlement } from './penalty-settlement-load';
@@ -150,55 +151,68 @@ async function gatherAndCalc(db: Tx | typeof prisma, month: string, employeeId?:
     ? new Date(Math.max(...windows.map((w) => w.end.getTime())))
     : fallback.end;
 
-  const [attendances, advances, recurring, leaveRanges, adjustments, holidays] = await Promise.all([
-    db.attendance.findMany({
-      where: { employeeId: { in: empIds }, date: { gte: start, lte: end }, deletedAt: null },
-      select: { employeeId: true, date: true, type: true, durationMinutes: true },
-    }),
-    db.cashAdvance.findMany({
-      where: {
-        employeeId: { in: empIds },
-        status: 'Approved',
-        isDeducted: false,
-        deductedInPayrollId: null,
-        deletedAt: null,
-      },
-      select: { id: true, employeeId: true, amount: true, requestedAt: true },
-    }),
-    db.recurringDeduction.findMany({
-      where: { employeeId: { in: empIds }, endedAt: null, monthsRemaining: { gt: 0 } },
-      select: { id: true, employeeId: true, monthlyAmount: true, monthsRemaining: true },
-    }),
-    // ALL approved leave overlapping the period (any unit, regardless of
-    // deductAmount) — used to exempt severe-late days covered by leave (C9).
-    db.leaveRequest.findMany({
-      where: {
-        employeeId: { in: empIds },
-        status: 'Approved',
-        deletedAt: null,
-        startDate: { lte: end },
-        endDate: { gte: start },
-      },
-      select: { employeeId: true, startDate: true, endDate: true },
-    }),
-    db.payrollAdjustment.findMany({
-      where: {
-        employeeId: { in: empIds },
-        startMonth: { lte: month },
-        OR: [{ endMonth: null }, { endMonth: { gte: month } }],
-        deletedAt: null,
-      },
-      select: {
-        id: true,
-        employeeId: true,
-        kind: true,
-        amount: true,
-        startMonth: true,
-        endMonth: true,
-      },
-    }),
-    db.holiday.findMany({ where: { archivedAt: null }, select: HOLIDAY_SCOPE_SELECT }),
-  ]);
+  const [attendances, advances, recurring, leaveRanges, adjustments, holidays, overtime] =
+    await Promise.all([
+      db.attendance.findMany({
+        where: { employeeId: { in: empIds }, date: { gte: start, lte: end }, deletedAt: null },
+        select: { employeeId: true, date: true, type: true, durationMinutes: true },
+      }),
+      db.cashAdvance.findMany({
+        where: {
+          employeeId: { in: empIds },
+          status: 'Approved',
+          isDeducted: false,
+          deductedInPayrollId: null,
+          deletedAt: null,
+        },
+        select: { id: true, employeeId: true, amount: true, requestedAt: true },
+      }),
+      db.recurringDeduction.findMany({
+        where: { employeeId: { in: empIds }, endedAt: null, monthsRemaining: { gt: 0 } },
+        select: { id: true, employeeId: true, monthlyAmount: true, monthsRemaining: true },
+      }),
+      // ALL approved leave overlapping the period (any unit, regardless of
+      // deductAmount) — used to exempt severe-late days covered by leave (C9).
+      db.leaveRequest.findMany({
+        where: {
+          employeeId: { in: empIds },
+          status: 'Approved',
+          deletedAt: null,
+          startDate: { lte: end },
+          endDate: { gte: start },
+        },
+        select: { employeeId: true, startDate: true, endDate: true },
+      }),
+      db.payrollAdjustment.findMany({
+        where: {
+          employeeId: { in: empIds },
+          startMonth: { lte: month },
+          OR: [{ endMonth: null }, { endMonth: { gte: month } }],
+          deletedAt: null,
+        },
+        select: {
+          id: true,
+          employeeId: true,
+          kind: true,
+          amount: true,
+          startMonth: true,
+          endMonth: true,
+        },
+      }),
+      db.holiday.findMany({ where: { archivedAt: null }, select: HOLIDAY_SCOPE_SELECT }),
+      // Windowed by the day the OT was worked, exactly like attendance. Approving
+      // OT into an already-published period is refused (overtime/actions.ts), so
+      // an entry can never fall between two payslips.
+      db.overtimeEntry.findMany({
+        where: {
+          employeeId: { in: empIds },
+          status: 'Approved',
+          deletedAt: null,
+          date: { gte: start, lte: end },
+        },
+        select: { employeeId: true, date: true, computedAmount: true },
+      }),
+    ]);
 
   const byEmp = <T extends { employeeId: string }>(rows: T[]) => {
     const map = new Map<string, T[]>();
@@ -223,6 +237,8 @@ async function gatherAndCalc(db: Tx | typeof prisma, month: string, employeeId?:
   const advByEmp = byEmp(sweepableAdvances);
   const recByEmp = byEmp(recurring);
   const adjByEmp = byEmp(adjustments);
+  const otByEmp = byEmp(overtime.filter((o) => inWindow(o.employeeId, o.date)));
+  const prorationFrom = config.firstMonthProrationFrom?.toISOString().slice(0, 10) ?? null;
 
   // Leave deductions are derived LIVE from the current entitlement (frozen only
   // at publish), so editing an entitlement is reflected on the next draft with
@@ -437,6 +453,12 @@ async function gatherAndCalc(db: Tx | typeof prisma, month: string, employeeId?:
         leaveDates: [...(leaveDatesByEmp.get(emp.id) ?? [])],
         derivedAbsentDays: derivedAbsentByEmp.get(emp.id) ?? 0,
         penaltySettlement: settlements.get(emp.id)?.days,
+        firstMonthDaysOff: firstMonthDaysOff({
+          hiredYmd: emp.hiredAt.toISOString().slice(0, 10),
+          month,
+          from: prorationFrom,
+        }),
+        overtime: (otByEmp.get(emp.id) ?? []).map((o) => ({ amount: o.computedAmount.toString() })),
         adjustments: empAdjustments.map(
           (a): AdjustmentForPayroll => ({ kind: a.kind, amount: a.amount.toString() }),
         ),
@@ -524,6 +546,7 @@ function draftValues(draft: PayrollDraft) {
   return {
     incomeBase: new Prisma.Decimal(draft.incomeBase.toFixed(2)),
     incomeAllowance: new Prisma.Decimal(draft.incomeAllowance.toFixed(2)),
+    incomeOt: new Prisma.Decimal(draft.incomeOt.toFixed(2)),
     incomeOther: new Prisma.Decimal(draft.incomeOther.toFixed(2)),
     deductSso: new Prisma.Decimal(draft.deductSso.toFixed(2)),
     deductAdvance: new Prisma.Decimal(draft.deductAdvance.toFixed(2)),
@@ -1150,7 +1173,10 @@ export type PayrollRowDetail = {
   employeeId: string;
   month: string;
   incomeBase: string;
+  /** Set when the salary was reduced for a mid-month start. */
+  firstMonth: { daysOff: number; perDay: string; fullBase: string } | null;
   incomeAllowance: string;
+  incomeOt: string;
   incomeOther: string;
   adjustments: { reason: string; kind: 'Income' | 'Deduction'; amount: string }[];
   deductSso: string;
@@ -1171,6 +1197,7 @@ export type PayrollRowDetailRaw = {
   buckets: {
     incomeBase: number;
     incomeAllowance: number;
+    incomeOt: number;
     incomeOther: number;
     deductSso: number;
     deductAdvance: number;
@@ -1244,6 +1271,7 @@ export async function payrollRowDetailRaw(
     buckets: {
       incomeBase: draft.incomeBase.toNumber(),
       incomeAllowance: draft.incomeAllowance.toNumber(),
+      incomeOt: draft.incomeOt.toNumber(),
       incomeOther: draft.incomeOther.toNumber(),
       deductSso: draft.deductSso.toNumber(),
       deductAdvance: draft.deductAdvance.toNumber(),
@@ -1309,7 +1337,15 @@ export async function payrollRowDetail(
     employeeId,
     month,
     incomeBase: money(draft.incomeBase),
+    firstMonth: b.firstMonth
+      ? {
+          daysOff: b.firstMonth.daysOff,
+          perDay: money(b.firstMonth.perDay),
+          fullBase: money(b.firstMonth.fullBase),
+        }
+      : null,
     incomeAllowance: money(draft.incomeAllowance),
+    incomeOt: money(draft.incomeOt),
     incomeOther: money(draft.incomeOther),
     adjustments,
     deductSso: money(draft.deductSso),

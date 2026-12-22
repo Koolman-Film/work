@@ -8,7 +8,8 @@ export async function loadReasonSuggestions(): Promise<ReasonSuggestions> {
   const rows = await prisma.payrollAdjustment.groupBy({
     by: ['kind', 'reason'],
     where: { deletedAt: null },
-    orderBy: { reason: 'asc' },
+    // Most used first: a handful of commission names make up most lines.
+    orderBy: [{ _count: { reason: 'desc' } }, { reason: 'asc' }],
   });
   const out: ReasonSuggestions = { Income: [], Deduction: [], Tax: [] };
   for (const r of rows) out[r.kind].push(r.reason);

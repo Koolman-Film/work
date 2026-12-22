@@ -145,7 +145,8 @@
     "button": {
       "checkIn": "Check in",
       "checkOut": "Check out",
-      "checkOutOptional": "Check out (optional)"
+      "checkOutOptional": "Check out (optional)",
+      "checkedInAt": "Checked in at {time}"
     },
     "done": "✓ All done for today. Thank you!",
     "phase": {
@@ -211,6 +212,12 @@
       "impossibleTravel": "Distance and time don't match — needs review",
       "unknown": "Unknown reason",
       "selfieFallback": "Selfie was not taken with the live camera — an admin will review it"
+    },
+    "confirmOut": {
+      "question": "Check out now?",
+      "detail": "It is still morning. You can’t check out a second time today.",
+      "no": "Not yet",
+      "yes": "Check out"
     }
   },
   "summary": {
@@ -434,7 +441,21 @@
       "notFound": "Advance request not found",
       "notOwner": "You are not the owner of this request",
       "notCancellable": "Only requests that haven't been reviewed can be cancelled",
-      "blackout": "Advance requests are closed near the payroll cut-off. Please try again after the cut-off date."
+      "blackout": "Advance requests are closed near the payroll cut-off. Please try again after the cut-off date.",
+      "outsideDays": "You can request an advance only from day {from} to day {to} of each month"
+    },
+    "payday": {
+      "title": "Payment dates",
+      "since": "From December 2026",
+      "time": "Paid at 17:00",
+      "advanceLabel": "Cash advance",
+      "advanceDays": "10th and 20th",
+      "salaryLabel": "Regular salary",
+      "salaryDay": "Month end",
+      "everyMonth": "of every month",
+      "newStaffLabel": "New employees:",
+      "newStaff": "you can request an advance only after passing probation.",
+      "closing": "We’re rooting for everyone — manage your money well."
     }
   },
   "profile": {
@@ -529,6 +550,7 @@
       "title": "Earnings",
       "base": "Base salary",
       "allowance": "Special allowance",
+      "ot": "Overtime (OT)",
       "other": "Other earnings",
       "total": "Total earnings"
     },

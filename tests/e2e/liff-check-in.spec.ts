@@ -112,6 +112,47 @@ test.describe('LIFF worker check-in', () => {
     // The primary check-in button must be gone — the server already saw a row.
     await expect(page.getByRole('button', { name: 'เช็คอินเข้างาน' })).toHaveCount(0);
   });
+
+  test('asks before a morning check-out, and leads with check-out from midday', async ({
+    page,
+  }) => {
+    const today = bangkokTodayUtcMidnight();
+    const bangkokHour = (h: number) => new Date(today.getTime() + (h - 7) * 3_600_000);
+    await prisma.attendance.create({
+      data: {
+        employeeId: worker.employeeId,
+        date: today,
+        type: 'CheckIn',
+        source: 'Liff',
+        clockInAt: bangkokHour(1),
+        checkInStatus: 'Confirmed',
+        checkInBranchId: worker.branchId,
+        createdById: worker.authUserId,
+      },
+    });
+    const clockOut = async () =>
+      (await prisma.attendance.findFirstOrThrow({ where: { employeeId: worker.employeeId } }))
+        .clockOutAt;
+    // The page re-reads the clock when it comes back to the foreground.
+    const moveClockTo = async (h: number) => {
+      await page.clock.setFixedTime(bangkokHour(h));
+      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    };
+
+    await page.goto('/liff/check-in');
+    await expect(page.getByText(/เช็คอินแล้ว/)).toBeVisible();
+
+    await moveClockTo(9);
+    await page.getByRole('button', { name: /^เช็คเอาท์/ }).click();
+    await expect(page.getByText('ยืนยันเช็คเอาท์ตอนนี้?')).toBeVisible();
+    expect(await clockOut()).toBeNull();
+    await page.getByRole('button', { name: 'ยังไม่ออก' }).click();
+
+    await moveClockTo(18);
+    await page.getByRole('button', { name: /^เช็คเอาท์/ }).click();
+    await expect(page.getByText('เช็คเอาท์แล้ว').first()).toBeVisible();
+    expect(await clockOut()).not.toBeNull();
+  });
 });
 
 // A real 64x64 PNG fixture. compressToJpeg → createImageBitmap needs a genuine

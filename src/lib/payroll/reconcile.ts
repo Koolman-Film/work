@@ -20,7 +20,12 @@ export const RECONCILE_THRESHOLDS = {
 // it — while the DEDUCTION_COMPONENTS loop ten lines away absorbed its own new
 // component without a diff. The list-driven code was already correct; only the
 // hand-written arithmetic broke. So: no hand-written sums over these fields.
-export const INCOME_COMPONENTS = ['incomeBase', 'incomeAllowance', 'incomeOther'] as const;
+export const INCOME_COMPONENTS = [
+  'incomeBase',
+  'incomeAllowance',
+  'incomeOt',
+  'incomeOther',
+] as const;
 
 export const DEDUCTION_COMPONENTS = [
   'deductSso',

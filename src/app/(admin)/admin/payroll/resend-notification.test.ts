@@ -37,7 +37,7 @@ vi.mock('@/lib/payroll/run', () => ({
   payrollRowDetail: vi.fn(),
   runPayrollDraft: vi.fn(),
 }));
-vi.mock('./adjustments/adjustment-schema', () => ({ readForm: vi.fn() }));
+vi.mock('./adjustments/adjustment-schema', () => ({ readLinesForm: vi.fn() }));
 
 const payrollFindFirst = vi.fn();
 vi.mock('@/lib/db/prisma', () => ({

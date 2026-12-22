@@ -59,12 +59,38 @@ export default async function PayrollConfigPage({
               <CardTitle>ค่าล่วงเวลา (OT)</CardTitle>
             </CardHeader>
             <CardBody className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <FormField label="ตัวคูณ OT" htmlFor="otMultiplier">
+              <FormField label="OT วันทำงาน (เท่า)" htmlFor="otMultiplier" hint="หลังเลิกงาน">
                 <Input
                   id="otMultiplier"
                   name="otMultiplier"
                   inputMode="decimal"
                   defaultValue={cfg.otMultiplier.toString()}
+                  required
+                />
+              </FormField>
+              <FormField
+                label="ทำงานวันหยุด (เท่า)"
+                htmlFor="otHolidayWorkMultiplier"
+                hint="ในเวลางานปกติ ไม่เกิน 8 ชม. จ่ายเพิ่มจากเงินเดือน"
+              >
+                <Input
+                  id="otHolidayWorkMultiplier"
+                  name="otHolidayWorkMultiplier"
+                  inputMode="decimal"
+                  defaultValue={cfg.otHolidayWorkMultiplier.toString()}
+                  required
+                />
+              </FormField>
+              <FormField
+                label="OT วันหยุด (เท่า)"
+                htmlFor="otHolidayOtMultiplier"
+                hint="นอกเวลางานปกติในวันหยุด"
+              >
+                <Input
+                  id="otHolidayOtMultiplier"
+                  name="otHolidayOtMultiplier"
+                  inputMode="decimal"
+                  defaultValue={cfg.otHolidayOtMultiplier.toString()}
                   required
                 />
               </FormField>
@@ -88,6 +114,27 @@ export default async function PayrollConfigPage({
                   max={480}
                   defaultValue={cfg.otThresholdMinutes}
                   required
+                />
+              </FormField>
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>พนักงานเข้าใหม่</CardTitle>
+            </CardHeader>
+            <CardBody>
+              <FormField
+                label="คิดเงินเดือนเดือนแรกตามวัน สำหรับผู้เริ่มงานตั้งแต่วันที่"
+                htmlFor="firstMonthProrationFrom"
+                hint="เว้นว่าง = ปิด (จ่ายเต็มเดือน) — เมื่อใส่วันที่ ผู้ที่เริ่มงานตั้งแต่วันนั้นจะถูกหักวันก่อนเริ่มงานในเดือนแรกให้อัตโนมัติ วันละ เงินเดือน ÷ วันทำงาน/เดือน เช่น เริ่มงานวันที่ 5 หัก 4 วัน — ไม่ต้องคีย์ &quot;หักวันเข้างาน&quot; เองอีก ถ้าคีย์ไว้แล้วให้ลบออก ไม่อย่างนั้นจะหักซ้ำ"
+              >
+                <Input
+                  id="firstMonthProrationFrom"
+                  name="firstMonthProrationFrom"
+                  type="date"
+                  defaultValue={cfg.firstMonthProrationFrom?.toISOString().slice(0, 10) ?? ''}
+                  className="max-w-xs"
                 />
               </FormField>
             </CardBody>
@@ -194,6 +241,26 @@ export default async function PayrollConfigPage({
                     inputMode="numeric"
                     defaultValue={String(cfg.advanceBlackoutDays)}
                     required
+                  />
+                </FormField>
+                <FormField
+                  label="กดเบิกได้ตั้งแต่วันที่"
+                  htmlFor="advanceFromDay"
+                  hint="เช่น 5 — นอกช่วงนี้พนักงานยื่นคำขอไม่ได้ แต่แอดมินยังอนุมัติได้ เว้นว่างทั้งคู่ = ได้ทุกวัน"
+                >
+                  <Input
+                    id="advanceFromDay"
+                    name="advanceFromDay"
+                    inputMode="numeric"
+                    defaultValue={cfg.advanceFromDay ?? ''}
+                  />
+                </FormField>
+                <FormField label="ถึงวันที่" htmlFor="advanceToDay" hint="เช่น 26 (รวมวันนั้นด้วย)">
+                  <Input
+                    id="advanceToDay"
+                    name="advanceToDay"
+                    inputMode="numeric"
+                    defaultValue={cfg.advanceToDay ?? ''}
                   />
                 </FormField>
               </div>

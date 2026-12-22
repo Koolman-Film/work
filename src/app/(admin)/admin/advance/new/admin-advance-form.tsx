@@ -15,6 +15,7 @@ import { useState, useTransition } from 'react';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
+import { SearchSelect } from '@/components/ui/search-select';
 import { adminCreateCashAdvance } from '@/lib/advance/admin';
 
 type EmployeeOption = { id: string; label: string };
@@ -55,11 +56,10 @@ export function AdminAdvanceForm({ employees }: Props) {
   return (
     <form onSubmit={onSubmit} className="space-y-4">
       <FormField label="พนักงาน" htmlFor="employeeId" required>
-        <select
+        <SearchSelect
           id="employeeId"
           value={employeeId}
           onChange={(e) => setEmployeeId(e.target.value)}
-          className="w-full rounded-md border border-line-strong px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
           required
         >
           <option value="">— เลือกพนักงาน —</option>
@@ -68,7 +68,7 @@ export function AdminAdvanceForm({ employees }: Props) {
               {e.label}
             </option>
           ))}
-        </select>
+        </SearchSelect>
       </FormField>
 
       <FormField label="จำนวนเงิน (บาท)" htmlFor="amount" required hint="สูงสุด ฿100,000 ต่อครั้ง">

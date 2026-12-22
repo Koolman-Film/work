@@ -19,19 +19,24 @@ import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState, useTransition } from 'react';
 import { submitCashAdvance } from '@/lib/advance/actions';
+import type { AdvanceRequestWindow } from '@/lib/advance/request-window';
 import type { Locale } from '@/lib/i18n/config';
 import { formatMoney } from '@/lib/i18n/format';
+import { PaydayNotice } from './payday-notice';
 
 const QUICK_AMOUNTS = [500, 1_000, 2_000, 5_000];
 
 export function AdvanceNewForm({
   available,
   blackout,
+  closedDays,
 }: {
   available: number | null;
   /** Requests are closed near the payroll cut-off. Presentation only — the
    *  server action re-checks, because this page can outlive the window. */
   blackout: boolean;
+  /** The allowed days, when today is outside them; null when requests are open. */
+  closedDays: AdvanceRequestWindow | null;
 }) {
   const t = useTranslations('advance');
   const locale = useLocale() as Locale;
@@ -74,6 +79,8 @@ export function AdvanceNewForm({
     <main className="mx-auto max-w-md px-4 pt-8 pb-12">
       <h1 className="text-2xl font-semibold text-ink-1">{t('new.title')}</h1>
       <p className="mt-1 text-sm text-ink-3">{t('new.subtitle')}</p>
+
+      <PaydayNotice />
 
       <form
         onSubmit={onSubmit}
@@ -131,9 +138,9 @@ export function AdvanceNewForm({
           </div>
         </div>
 
-        {blackout && (
+        {(closedDays || blackout) && (
           <div className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">
-            {t('errors.blackout')}
+            {closedDays ? t('errors.outsideDays', closedDays) : t('errors.blackout')}
           </div>
         )}
 
@@ -152,7 +159,7 @@ export function AdvanceNewForm({
           </button>
           <button
             type="submit"
-            disabled={pending || parsed == null || overCap || blackout}
+            disabled={pending || parsed == null || overCap || blackout || closedDays != null}
             className="rounded-lg bg-brand-solid px-5 py-2.5 text-sm font-medium text-white transition hover:bg-brand-solid-hover disabled:cursor-not-allowed disabled:opacity-60"
           >
             {pending ? t('new.submitting') : t('new.submit')}

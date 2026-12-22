@@ -53,6 +53,7 @@ export async function loadPayrollJournal(
         incomeBase: true,
         incomeAllowance: true,
         incomeOther: true,
+        incomeOt: true,
         deductSso: true,
         deductAdvance: true,
         deductAttendance: true,
@@ -86,7 +87,9 @@ export async function loadPayrollJournal(
     return {
       incomeBase: acc.incomeBase + satang(p.incomeBase),
       incomeAllowance: acc.incomeAllowance + satang(p.incomeAllowance),
-      incomeOther: acc.incomeOther + satang(p.incomeOther),
+      // OT posts with other income: it needs no account mapping of its own, so
+      // an existing mapping keeps working and the journal still balances.
+      incomeOther: acc.incomeOther + satang(p.incomeOther) + satang(p.incomeOt),
       ssoEmployee: acc.ssoEmployee + sso,
       // Thai SSO mirrors the employee rate, and the employer half is not
       // stored on Payroll. Derived HERE, at the boundary, so the pure builder

@@ -20,6 +20,7 @@ export type RowDetailVM = import('@/lib/payroll/run').PayrollRowDetail;
 export type FrozenSlipVM = {
   incomeBase: string;
   incomeAllowance: string;
+  incomeOt: string;
   incomeOther: string;
   deductSso: string;
   deductAttendance: string;
@@ -260,9 +261,20 @@ export function RowDetail({
                 {/* รายได้ */}
                 <section>
                   <h3 className="text-xs font-semibold text-ink-3">รายได้</h3>
-                  <Line label="ฐานเงินเดือน" value={detail.incomeBase} />
+                  <Line
+                    label="ฐานเงินเดือน"
+                    formula={
+                      detail.firstMonth
+                        ? `${detail.firstMonth.fullBase} − ${detail.firstMonth.daysOff} วันก่อนเริ่มงาน × ${detail.firstMonth.perDay}`
+                        : undefined
+                    }
+                    value={detail.incomeBase}
+                  />
                   {detail.incomeAllowance !== '0.00' && (
                     <Line label="เงินพิเศษ" value={`+${detail.incomeAllowance}`} />
+                  )}
+                  {detail.incomeOt !== '0.00' && (
+                    <Line label="ค่าล่วงเวลา (OT)" value={`+${detail.incomeOt}`} />
                   )}
                   {detail.adjustments
                     .filter((a) => a.kind === 'Income')
@@ -369,6 +381,9 @@ export function RowDetail({
                   <Line label="ฐานเงินเดือน" value={frozen.incomeBase} />
                   {frozen.incomeAllowance !== '0.00' && (
                     <Line label="เงินพิเศษ" value={`+${frozen.incomeAllowance}`} />
+                  )}
+                  {frozen.incomeOt !== '0.00' && (
+                    <Line label="ค่าล่วงเวลา (OT)" value={`+${frozen.incomeOt}`} />
                   )}
                   {frozen.incomeOther !== '0.00' && (
                     <Line label="เงินเพิ่ม" value={`+${frozen.incomeOther}`} />

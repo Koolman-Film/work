@@ -20,6 +20,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useRef } from 'react';
+import { SearchSelect } from '@/components/ui/search-select';
 
 type Option = { id: string; name: string };
 
@@ -144,18 +145,18 @@ function FilterSelect({
   options: readonly Option[];
 }) {
   return (
-    <select
+    <SearchSelect
       name={name}
       aria-label={ariaLabel}
       defaultValue={defaultValue}
       onChange={onChange}
-      className="max-w-[200px] rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100"
+      className="w-44"
     >
       {options.map((opt) => (
         <option key={opt.id || 'all'} value={opt.id}>
           {opt.name}
         </option>
       ))}
-    </select>
+    </SearchSelect>
   );
 }

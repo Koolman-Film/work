@@ -234,6 +234,41 @@ describe('createRowAdjustment — recalculation-pending contract (Defect 3)', ()
   });
 });
 
+describe('createRowAdjustment — several lines at once', () => {
+  async function submit(employeeId: string, second: [string, string, string]) {
+    const fd = adjustmentFormData(employeeId);
+    fd.append('kind', second[0]);
+    fd.append('reason', second[1]);
+    fd.append('amount', second[2]);
+    let message = '';
+    await createRowAdjustment(fd).catch((e: Error) => {
+      message = decodeURIComponent(e.message);
+    });
+    return message;
+  }
+
+  it('saves every line and recalculates once', async () => {
+    const emp = await makeEmployee();
+    expect(await submit(emp.id, ['Deduction', 'ค่าชุด', '300'])).toContain('2 รายการ');
+    const rows = await prisma.payrollAdjustment.findMany({
+      where: { employeeId: emp.id },
+      orderBy: { amount: 'asc' },
+    });
+    expect(rows.map((r) => [r.kind, Number(r.amount)])).toEqual([
+      ['Deduction', 300],
+      ['Income', 1500],
+    ]);
+    expect(runPayrollDraftMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('saves nothing when one line is wrong', async () => {
+    const emp = await makeEmployee();
+    expect(await submit(emp.id, ['Deduction', 'ค่าชุด', '0'])).toContain('รายการที่ 2');
+    expect(await prisma.payrollAdjustment.count()).toBe(0);
+    expect(runPayrollDraftMock).not.toHaveBeenCalled();
+  });
+});
+
 describe('deleteRowAdjustment — recalculation-pending contract (Defect 3)', () => {
   it('reports { ok: true } when the recalculation also succeeds', async () => {
     const emp = await makeEmployee();

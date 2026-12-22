@@ -4,6 +4,7 @@ import { DateField } from '@/components/ui/date-field';
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { SearchSelect } from '@/components/ui/search-select';
 import {
   employeeBranchScope,
   getPermittedBranches,
@@ -15,7 +16,7 @@ import { employeeDisplayName } from '@/lib/employee/display-name';
 import { approveOt, dismissOt, voidOt } from '@/lib/overtime/actions';
 import { getOtCandidates } from '@/lib/overtime/candidates';
 import { AttendanceTabs } from '../attendance-tabs';
-import { RateModeFields, RateModeFieldsHidden } from './overtime-forms';
+import { OtEntryFields } from './overtime-forms';
 
 function shiftYm(ym: string, deltaMonths: number): string {
   const parts = ym.split('-');
@@ -41,7 +42,7 @@ export default async function OvertimePage({
   const start = new Date(Date.UTC(Number(yStr), Number(mStr) - 1, 1));
   const end = new Date(Date.UTC(Number(yStr), Number(mStr), 1));
 
-  const [candidates, history, employees] = await Promise.all([
+  const [candidates, history, employees, cfg] = await Promise.all([
     getOtCandidates({ ym }, permitted),
     prisma.overtimeEntry.findMany({
       where: { date: { gte: start, lt: end }, ...viaEmployeeBranchScope(permitted) },
@@ -50,6 +51,8 @@ export default async function OvertimePage({
         id: true,
         date: true,
         minutes: true,
+        isHoliday: true,
+        holidayWorkMinutes: true,
         rateType: true,
         ratePerHour: true,
         multiplier: true,
@@ -64,11 +67,26 @@ export default async function OvertimePage({
       orderBy: { firstName: 'asc' },
       select: { id: true, firstName: true, lastName: true, nickname: true },
     }),
+    prisma.payrollConfig.findFirst({
+      select: { otMultiplier: true, otHolidayWorkMultiplier: true, otHolidayOtMultiplier: true },
+    }),
   ]);
+  const rates = {
+    workdayOt: cfg?.otMultiplier.toString() ?? '1.5',
+    holidayWork: cfg?.otHolidayWorkMultiplier.toString() ?? '1',
+    holidayOt: cfg?.otHolidayOtMultiplier.toString() ?? '3',
+  };
 
   const empName = (e: { firstName: string; lastName: string; nickname: string | null }) =>
     employeeDisplayName(e);
   const hours = (min: number) => (min / 60).toFixed(2);
+  const rateLabel = (h: (typeof history)[number]) => {
+    if (h.status !== 'Approved') return '—';
+    if (h.rateType === 'PerHourAmount') return `฿${h.ratePerHour}/ชม.`;
+    if (h.rateType === 'Multiplier') return `×${h.multiplier}`;
+    if (!h.isHoliday) return 'ตามกฎหมาย';
+    return `ในเวลา ${hours(h.holidayWorkMinutes)} · นอกเวลา ${hours(h.minutes - h.holidayWorkMinutes)} ชม.`;
+  };
   const approvedTotal = history
     .filter((h) => h.status === 'Approved')
     .reduce((s, h) => s + Number(h.computedAmount), 0);
@@ -78,7 +96,7 @@ export default async function OvertimePage({
       <PageHeader
         breadcrumb="ลงเวลา"
         title="ค่าล่วงเวลา (OT)"
-        subtitle="อนุมัติ OT จากเวลาออกงานจริง หรือเพิ่มรายการเอง — สรุปยอดต่อเดือน"
+        subtitle="OT ที่อนุมัติจะรวมในสลิปเงินเดือนของงวดนั้นอัตโนมัติ — ไม่ต้องคีย์เป็นเงินเพิ่มซ้ำ"
       />
       <AttendanceTabs current="overtime" />
 
@@ -119,9 +137,8 @@ export default async function OvertimePage({
                   <tr className="border-b text-left text-xs text-ink-4">
                     <th className="py-2 pr-3">พนักงาน</th>
                     <th className="px-2">วันที่</th>
-                    <th className="px-2">ออกงาน</th>
-                    <th className="px-2">นาที OT</th>
-                    <th className="px-2">เรท</th>
+                    <th className="px-2">เข้า – ออก</th>
+                    <th className="px-2">นาทีและเรท</th>
                     <th className="px-2"> </th>
                   </tr>
                 </thead>
@@ -133,30 +150,29 @@ export default async function OvertimePage({
                         <td className="py-2 pr-3 font-medium">{c.employeeName}</td>
                         <td className="px-2 tabular-nums">{c.date}</td>
                         <td className="px-2 tabular-nums">
-                          {c.clockOut} <span className="text-ink-4">(เลิก {c.scheduledEnd})</span>
+                          {c.clockIn ?? '—'} – {c.forgotCheckOut ? '?' : c.clockOut}
+                          <span className="block text-xs text-ink-4">
+                            {c.forgotCheckOut
+                              ? 'ลืมเช็คเอาท์ — ตรวจเวลาเลิกจริงก่อนอนุมัติ'
+                              : `เลิกงานปกติ ${c.scheduledEnd}`}
+                          </span>
                         </td>
-                        <td className="px-2">
+                        <td className="px-2 py-2">
                           <form id={formId} action={approveOt}>
                             <input type="hidden" name="ym" value={ym} />
                             <input type="hidden" name="employeeId" value={c.employeeId} />
                             <input type="hidden" name="date" value={c.date} />
                             <input type="hidden" name="sourceAttendanceId" value={c.attendanceId} />
-                            <Input
-                              name="minutes"
-                              type="number"
-                              min="1"
-                              defaultValue={c.minutesOver}
-                              className="w-20 px-2 py-1"
+                            <OtEntryFields
+                              rates={rates}
+                              defaultIsHoliday={c.isHoliday}
+                              defaultMinutes={c.minutesOver}
+                              defaultHolidayWorkMinutes={c.holidayWorkMinutes}
+                              defaultRateType={c.defaultOtRateType}
+                              defaultRatePerHour={c.defaultOtRatePerHour}
+                              defaultMultiplier={c.defaultOtMultiplier}
                             />
                           </form>
-                        </td>
-                        <td className="px-2">
-                          <RateModeFieldsHidden
-                            formId={formId}
-                            defaultRateType={c.defaultOtRateType}
-                            defaultRatePerHour={c.defaultOtRatePerHour}
-                            defaultMultiplier={c.defaultOtMultiplier}
-                          />
                         </td>
                         <td className="px-2 whitespace-nowrap">
                           <Button form={formId} type="submit" variant="secondary" size="sm">
@@ -190,28 +206,16 @@ export default async function OvertimePage({
         <CardBody>
           <form action={approveOt} className="flex flex-wrap items-end gap-3 text-sm">
             <input type="hidden" name="ym" value={ym} />
-            <select
-              name="employeeId"
-              required
-              className="min-h-[38px] rounded-md border border-line-strong px-2 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/30"
-            >
+            <SearchSelect name="employeeId" required className="w-64">
               <option value="">— เลือกพนักงาน —</option>
               {employees.map((e) => (
                 <option key={e.id} value={e.id}>
                   {empName(e)}
                 </option>
               ))}
-            </select>
+            </SearchSelect>
             <DateField name="date" required />
-            <Input
-              name="minutes"
-              type="number"
-              min="1"
-              placeholder="นาที"
-              required
-              className="w-24"
-            />
-            <RateModeFields />
+            <OtEntryFields rates={rates} />
             <Input name="note" type="text" maxLength={200} placeholder="หมายเหตุ" className="w-40" />
             <Button type="submit" variant="primary" size="sm">
               บันทึก OT
@@ -246,13 +250,12 @@ export default async function OvertimePage({
                   {history.map((h) => (
                     <tr key={h.id} className="border-b align-middle">
                       <td className="py-2 pr-3 font-medium">{empName(h.employee)}</td>
-                      <td className="px-2 tabular-nums">{h.date.toISOString().slice(0, 10)}</td>
-                      <td className="px-2 tabular-nums">{hours(h.minutes)}</td>
-                      <td className="px-2">
-                        {h.rateType === 'PerHourAmount'
-                          ? `฿${h.ratePerHour}/ชม.`
-                          : `×${h.multiplier}`}
+                      <td className="px-2 tabular-nums">
+                        {h.date.toISOString().slice(0, 10)}
+                        {h.isHoliday && <span className="ml-1 text-xs text-ink-4">วันหยุด</span>}
                       </td>
+                      <td className="px-2 tabular-nums">{hours(h.minutes)}</td>
+                      <td className="px-2">{rateLabel(h)}</td>
                       <td className="px-2 tabular-nums">
                         ฿{Number(h.computedAmount).toLocaleString()}
                       </td>

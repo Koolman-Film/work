@@ -17,6 +17,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
+import { SearchSelect } from '@/components/ui/search-select';
 
 type ApprovalsFiltersProps = {
   initial: { type?: string; branchId?: string; q?: string };
@@ -68,17 +69,22 @@ export function ApprovalsFilters({ initial, branches }: ApprovalsFiltersProps) {
           </select>
         </label>
 
-        <label className="flex flex-col gap-1 text-xs text-ink-3">
-          สาขา
-          <select name="branchId" defaultValue={initial.branchId ?? ''} className={selectClassName}>
+        <div className="flex flex-col gap-1 text-xs text-ink-3">
+          <span>สาขา</span>
+          <SearchSelect
+            aria-label="สาขา"
+            name="branchId"
+            defaultValue={initial.branchId ?? ''}
+            className="w-52"
+          >
             <option value="">ทุกสาขา</option>
             {branches.map((b) => (
               <option key={b.id} value={b.id}>
                 {b.name}
               </option>
             ))}
-          </select>
-        </label>
+          </SearchSelect>
+        </div>
 
         <label className="flex flex-col gap-1 text-xs text-ink-3">
           ค้นหา

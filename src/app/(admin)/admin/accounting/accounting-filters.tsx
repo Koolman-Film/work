@@ -15,6 +15,7 @@
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { MonthPicker } from '@/components/ui/month-picker';
+import { SearchSelect } from '@/components/ui/search-select';
 
 type Option = { id: string; name: string };
 
@@ -54,13 +55,13 @@ export function AccountingFilters({
           <MonthPicker id="m" name="m" defaultValue={initial.m} className="mt-1 w-44" />
         </div>
       )}
-      <label className="flex flex-col text-xs text-ink-3">
-        สาขา
-        <select
+      <div className="flex flex-col text-xs text-ink-3">
+        <span>สาขา</span>
+        <SearchSelect
           name="branchId"
           aria-label="กรองตามสาขา"
           defaultValue={initial.branchId}
-          className="mt-1 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100"
+          className="mt-1 w-56"
         >
           <option value="">เลือกสาขา…</option>
           {branches.map((b) => (
@@ -68,8 +69,8 @@ export function AccountingFilters({
               {b.name}
             </option>
           ))}
-        </select>
-      </label>
+        </SearchSelect>
+      </div>
       <Button type="submit">แสดง</Button>
     </form>
   );

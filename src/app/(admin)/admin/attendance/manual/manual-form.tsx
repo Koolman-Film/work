@@ -25,6 +25,7 @@ import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
+import { SearchSelect } from '@/components/ui/search-select';
 import { payrollPeriodFor } from '@/lib/advance/period-earnings';
 import { isClosedDay } from '@/lib/attendance/date';
 import { latePolicyFrom, resolveLatePolicy } from '@/lib/attendance/late-policy';
@@ -392,12 +393,11 @@ export function ManualAttendanceForm({
   return (
     <form onSubmit={onSubmit} className="space-y-4">
       <FormField label="พนักงาน" htmlFor="employeeId" required>
-        <select
+        <SearchSelect
           id="employeeId"
           name="employeeId"
           value={employeeId}
           onChange={(e) => setEmployeeId(e.target.value)}
-          className="w-full rounded-md border border-line-strong px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
           required
         >
           <option value="">— เลือกพนักงาน —</option>
@@ -406,7 +406,7 @@ export function ManualAttendanceForm({
               {e.label}
             </option>
           ))}
-        </select>
+        </SearchSelect>
       </FormField>
 
       <FormField label="วันที่" htmlFor="date" required>
@@ -538,12 +538,11 @@ export function ManualAttendanceForm({
           </div>
           {settleWith === 'leave' && (
             <FormField label="ประเภทวันลาที่จะใช้หัก" htmlFor="settleLeaveTypeId" required>
-              <select
+              <SearchSelect
                 id="settleLeaveTypeId"
                 name="settleLeaveTypeId"
                 value={settleLeaveTypeId}
                 onChange={(e) => setSettleLeaveTypeId(e.target.value)}
-                className="w-full rounded-md border border-line-strong px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
                 required
               >
                 <option value="">— เลือกประเภทวันลา —</option>
@@ -555,7 +554,7 @@ export function ManualAttendanceForm({
                     </option>
                   );
                 })}
-              </select>
+              </SearchSelect>
             </FormField>
           )}
           {settleWith === 'leave' && existingSettlement && (
