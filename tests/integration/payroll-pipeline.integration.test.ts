@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { prisma } from '@/lib/db/prisma';
+import { WITHOUT_LEAVER_DRAFTS } from '@/lib/payroll/leaver-drafts';
 import {
   lockPayroll,
   payrollRowDetail,
@@ -877,5 +878,24 @@ describe('first month and overtime', () => {
     row = await draft(emp.id);
     expect(row.status).toBe('Published');
     expect(Number(row.incomeOt)).toBe(150);
+  });
+});
+
+describe('leavers', () => {
+  it('drops a leaver’s draft from the payroll list but keeps a published slip', async () => {
+    const drafted = await makeEmployee({ baseSalary: 20_000 });
+    const paid = await makeEmployee({ baseSalary: 20_000 });
+    const active = await makeEmployee({ baseSalary: 20_000 });
+    await runPayrollDraft(MONTH);
+    await publishPayroll(MONTH, { employeeId: paid.id, today: '2026-07-01' });
+    await prisma.employee.updateMany({
+      where: { id: { in: [drafted.id, paid.id] } },
+      data: { status: 'Archived', archivedAt: new Date() },
+    });
+
+    const rows = await prisma.payroll.findMany({
+      where: { month: MONTH, ...WITHOUT_LEAVER_DRAFTS },
+    });
+    expect(rows.map((r) => r.employeeId).sort()).toEqual([paid.id, active.id].sort());
   });
 });

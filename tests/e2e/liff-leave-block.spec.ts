@@ -87,4 +87,30 @@ test.describe('LIFF leave over-quota enforcement', () => {
     await expect(page.getByText('จะถูกหักเงิน')).toBeVisible();
     await expect(page.getByRole('button', { name: 'ส่งคำขอ' })).toBeEnabled();
   });
+
+  test('a type that needs notice cannot be requested for today', async ({ page }) => {
+    const lt = await prisma.leaveType.create({
+      data: {
+        name: `e2e-notice-${worker.employeeId.slice(0, 6)}`,
+        allowFullDay: true,
+        isPaid: true,
+        minNoticeDays: 1,
+      },
+    });
+    // A week ahead of the next Monday: a working day, clear of the notice.
+    const later = new Date(`${monday}T00:00:00.000Z`);
+    later.setUTCDate(later.getUTCDate() + 7);
+    const laterYmd = later.toISOString().slice(0, 10);
+
+    await page.goto('/liff/leave/new');
+    await page.locator('label').filter({ hasText: lt.name }).click();
+    await page.fill('#reason', 'e2e-test-notice');
+    await expect(page.getByText('ต้องขอล่วงหน้าอย่างน้อย 1 วัน')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'ส่งคำขอ' })).toBeDisabled();
+
+    await page.fill('#startDate', laterYmd);
+    await page.fill('#endDate', laterYmd);
+    await page.getByRole('button', { name: 'ส่งคำขอ' }).click();
+    await page.waitForURL(/\/liff\/leave\/[0-9a-f-]{36}/);
+  });
 });

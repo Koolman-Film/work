@@ -36,6 +36,7 @@ export default async function NewLeavePage() {
         allowHalfDay: true,
         allowHourly: true,
         overQuotaPolicy: true,
+        minNoticeDays: true,
       },
     }),
     getLeaveConfig(),

@@ -2,6 +2,7 @@
 import 'server-only';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db/prisma';
+import { WITHOUT_LEAVER_DRAFTS } from './leaver-drafts';
 import {
   deductionsOf,
   flagRow,
@@ -64,7 +65,7 @@ function toBreakdown(p: PaySelectResult): PayrollBreakdown {
 export async function loadReconciliation(month: string): Promise<ReconciliationView> {
   const [current, roster, latestFrozenMonths, adjustments] = await Promise.all([
     prisma.payroll.findMany({
-      where: { month },
+      where: { month, ...WITHOUT_LEAVER_DRAFTS },
       select: {
         employeeId: true,
         status: true,

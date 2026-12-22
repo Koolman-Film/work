@@ -648,6 +648,9 @@ model LeaveType {
   allowFullDay       Boolean                       @default(true)
   allowHalfDay       Boolean                       @default(false)
   allowHourly        Boolean                       @default(false)
+  /// Employees must request this many days ahead. Null = no rule. Admins filing
+  /// on someone's behalf are exempt.
+  minNoticeDays      Int?
   archivedAt         DateTime?
   requests           LeaveRequest[]
   entitlements       LeaveEntitlement[]

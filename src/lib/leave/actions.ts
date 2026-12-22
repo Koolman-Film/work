@@ -39,6 +39,7 @@ import { notifyAdminsInApp } from '@/lib/notifications/in-app-bell';
 import { remainingByTypeForEmployee } from './balance';
 import { HOLIDAY_SCOPE_SELECT, holidayDatesForBranch } from './holiday-scope';
 import { getLeaveConfig } from './leave-config';
+import { isShortNotice } from './notice';
 import { overQuotaMinutesFor } from './over-quota';
 import { type LeaveUnit, segmentFor, segmentsOverlap, standardDayMinutes } from './units';
 import { parseInputDate, workingDaysIn } from './working-days';
@@ -59,6 +60,7 @@ export type SubmitLeaveResult =
         | 'forbidden'
         | 'bad-dates'
         | 'past-date'
+        | 'short-notice'
         | 'too-far-future'
         | 'bad-leave-type'
         | 'bad-unit'
@@ -162,10 +164,19 @@ export async function submitLeaveRequest(input: SubmitInput): Promise<SubmitLeav
       allowHalfDay: true,
       allowHourly: true,
       overQuotaPolicy: true,
+      minNoticeDays: true,
     },
   });
   if (!lt || lt.archivedAt) {
     return { ok: false, code: 'bad-leave-type', message: t('errors.badLeaveType') };
+  }
+  const ymd = (d: Date) => d.toISOString().slice(0, 10);
+  if (isShortNotice(ymd(start), ymd(today), lt.minNoticeDays)) {
+    return {
+      ok: false,
+      code: 'short-notice',
+      message: t('errors.shortNotice', { days: lt.minNoticeDays ?? 0 }),
+    };
   }
 
   const unit: LeaveUnit = input.unit ?? 'FullDay';
