@@ -5,7 +5,8 @@
  * Phase-1 LIFF, not the full v1 dashboard):
  *   - Greeting + today's date in the active locale's calendar
  *   - Today's status card (not checked in / checked in / checked out)
- *   - Big primary button: "เช็คอินเข้างาน" or "เช็คเอาท์"
+ *   - Check-in and check-out buttons, both always visible; the one needed now
+ *     is the big one
  *
  * Server Component does the data fetch (employee profile + today's state +
  * the list of assigned branch names for context) and passes that to the
@@ -15,6 +16,7 @@
 import { toZonedTime } from 'date-fns-tz';
 import { getLocale } from 'next-intl/server';
 import { getCheckInState } from '@/lib/attendance/check-in';
+import { bangkokHourOf } from '@/lib/attendance/check-in-buttons';
 import { requireEmployee } from '@/lib/auth/require-role';
 import { localizedBranchName } from '@/lib/branch/localized-name';
 import { prisma } from '@/lib/db/prisma';
@@ -67,6 +69,7 @@ export default async function LiffCheckInPage() {
       checkOutRequired={checkOutRequired}
       initialState={state}
       dateLine={dateLine}
+      initialHour={bangkokHourOf(new Date())}
     />
   );
 }

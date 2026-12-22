@@ -22,6 +22,7 @@ import { Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardBody, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { FormField } from '@/components/ui/form-field';
+import { SearchSelect } from '@/components/ui/search-select';
 import { prisma } from '@/lib/db/prisma';
 import { addRoleAssignment, removeRoleAssignment } from '../../actions';
 
@@ -144,13 +145,7 @@ export async function AssignmentsSection({ userId, actorRole, actorId }: Props) 
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <FormField label="บทบาท" htmlFor="roleId" required>
-              <select
-                id="roleId"
-                name="roleId"
-                required
-                defaultValue=""
-                className="w-full rounded-md border border-line-strong bg-surface px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500/30"
-              >
+              <SearchSelect id="roleId" name="roleId" required defaultValue="">
                 <option value="" disabled>
                   เลือกบทบาท...
                 </option>
@@ -161,24 +156,18 @@ export async function AssignmentsSection({ userId, actorRole, actorId }: Props) 
                     {!r.isSystem ? ' [กำหนดเอง]' : ''}
                   </option>
                 ))}
-              </select>
+              </SearchSelect>
             </FormField>
 
             <FormField label="สาขา" htmlFor="branchId" required>
-              <select
-                id="branchId"
-                name="branchId"
-                required
-                defaultValue="global"
-                className="w-full rounded-md border border-line-strong bg-surface px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500/30"
-              >
+              <SearchSelect id="branchId" name="branchId" required defaultValue="global">
                 <option value="global">ทุกสาขา (Global)</option>
                 {allBranches.map((b) => (
                   <option key={b.id} value={b.id}>
                     {b.name}
                   </option>
                 ))}
-              </select>
+              </SearchSelect>
             </FormField>
           </div>
 

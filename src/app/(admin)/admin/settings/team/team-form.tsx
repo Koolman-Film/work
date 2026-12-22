@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardBody, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
+import { SearchSelect } from '@/components/ui/search-select';
 
 /**
  * Shared form for creating a new admin/owner account.
@@ -106,12 +107,11 @@ export function TeamCreateForm({ action, error, email, roles, branches }: Props)
             <div className="space-y-2">
               {rows.map((row) => (
                 <div key={row.uid} className="flex items-center gap-2">
-                  <select
+                  <SearchSelect
                     name="roleId"
                     required
                     value={row.roleId}
                     onChange={(e) => setRow(row.uid, { roleId: e.target.value })}
-                    className="w-full rounded-md border border-line-strong bg-surface px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500/30"
                   >
                     <option value="" disabled>
                       เลือกบทบาท...
@@ -123,14 +123,13 @@ export function TeamCreateForm({ action, error, email, roles, branches }: Props)
                         {!r.isSystem ? ' [กำหนดเอง]' : ''}
                       </option>
                     ))}
-                  </select>
+                  </SearchSelect>
 
-                  <select
+                  <SearchSelect
                     name="branchId"
                     required
                     value={row.branchId}
                     onChange={(e) => setRow(row.uid, { branchId: e.target.value })}
-                    className="w-full rounded-md border border-line-strong bg-surface px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500/30"
                   >
                     <option value="global">ทุกสาขา (Global)</option>
                     {branches.map((b) => (
@@ -138,7 +137,7 @@ export function TeamCreateForm({ action, error, email, roles, branches }: Props)
                         {b.name}
                       </option>
                     ))}
-                  </select>
+                  </SearchSelect>
 
                   <button
                     type="button"

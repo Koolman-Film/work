@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardBody, CardHeader, CardTitle } from '@/components/ui/card';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
+import { SearchSelect } from '@/components/ui/search-select';
 import { cn } from '@/lib/utils';
 import { BirthDateField } from './birth-date-field';
 import { HiredAtField } from './hired-at-field';
@@ -306,7 +307,7 @@ export function EmployeeForm({
                   <FormField
                     label="ประเภทเรท OT"
                     htmlFor="defaultOtRateType"
-                    hint="ค่าเริ่มต้นต่อคน (ไม่บังคับ)"
+                    hint="เว้นไว้ = คิดตามกฎหมาย (OT ×1.5, วันหยุด ×1, OT วันหยุด ×3)"
                   >
                     <select
                       id="defaultOtRateType"
@@ -314,7 +315,7 @@ export function EmployeeForm({
                       defaultValue={initial?.defaultOtRateType ?? ''}
                       className="w-full rounded-md border border-line-strong px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
                     >
-                      <option value="">— ไม่กำหนด —</option>
+                      <option value="">ตามกฎหมาย</option>
                       <option value="PerHourAmount">฿/ชม.</option>
                       <option value="Multiplier">×เท่า</option>
                     </select>
@@ -386,13 +387,13 @@ export function EmployeeForm({
                   required
                   hint="สาขาที่พนักงานทำงานเป็นหลัก"
                 >
-                  <select
+                  <SearchSelect
                     id="branchId"
                     name="branchId"
                     required
                     disabled={branchReadOnly}
                     defaultValue={initial?.branchId ?? ''}
-                    className={cn(selectClasses, 'max-w-md')}
+                    className="max-w-md"
                   >
                     <option value="" disabled>
                       — เลือกสาขา —
@@ -402,7 +403,7 @@ export function EmployeeForm({
                         {b.name}
                       </option>
                     ))}
-                  </select>
+                  </SearchSelect>
                   {branchReadOnly && (
                     <input type="hidden" name="branchId" value={initial?.branchId ?? ''} />
                   )}
@@ -450,11 +451,10 @@ export function EmployeeForm({
 
                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                   <FormField label="แผนก" htmlFor="departmentId" hint="ไม่บังคับ">
-                    <select
+                    <SearchSelect
                       id="departmentId"
                       name="departmentId"
                       defaultValue={initial?.departmentId ?? ''}
-                      className={selectClasses}
                     >
                       <option value="">— ไม่ระบุ —</option>
                       {options.departments.map((d) => (
@@ -462,15 +462,14 @@ export function EmployeeForm({
                           {d.name}
                         </option>
                       ))}
-                    </select>
+                    </SearchSelect>
                   </FormField>
 
                   <FormField label="กลุ่มบัญชี" htmlFor="accountingGroupId" hint="สำหรับ PEAK export">
-                    <select
+                    <SearchSelect
                       id="accountingGroupId"
                       name="accountingGroupId"
                       defaultValue={initial?.accountingGroupId ?? ''}
-                      className={selectClasses}
                     >
                       <option value="">— ไม่ระบุ —</option>
                       {options.accountingGroups.map((g) => (
@@ -478,7 +477,7 @@ export function EmployeeForm({
                           {g.name}
                         </option>
                       ))}
-                    </select>
+                    </SearchSelect>
                   </FormField>
                 </div>
 
@@ -492,14 +491,14 @@ export function EmployeeForm({
                       : 'ใช้ตรวจสายและคำนวณ OT — ถ้าเว้นว่าง ระบบจะนับว่าทำงาน จันทร์–เสาร์'
                   }
                 >
-                  <select
+                  <SearchSelect
                     id="workScheduleId"
                     name="workScheduleId"
                     required={isCreate}
                     defaultValue={
                       initial ? (initial.workScheduleId ?? '') : (defaultWorkScheduleId ?? '')
                     }
-                    className={cn(selectClasses, 'max-w-md')}
+                    className="max-w-md"
                   >
                     {/* ตอนแก้ไข ต้องคง "ไม่ระบุ" ไว้เสมอ ไม่งั้นการบันทึกฟิลด์อื่น
                         จะเปลี่ยนตารางงานของพนักงานเดิมโดยที่แอดมินไม่ตั้งใจ */}
@@ -517,7 +516,7 @@ export function EmployeeForm({
                         {w.name}
                       </option>
                     ))}
-                  </select>
+                  </SearchSelect>
                 </FormField>
               </CardBody>
             </Card>
@@ -528,11 +527,11 @@ export function EmployeeForm({
               </CardHeader>
               <CardBody className="space-y-5">
                 <FormField label="ธนาคาร" htmlFor="bankId" hint="ไม่บังคับ">
-                  <select
+                  <SearchSelect
                     id="bankId"
                     name="bankId"
                     defaultValue={initial?.bankId ?? ''}
-                    className={cn(selectClasses, 'max-w-md')}
+                    className="max-w-md"
                   >
                     <option value="">— ไม่ระบุ —</option>
                     {options.banks.map((b) => (
@@ -540,7 +539,7 @@ export function EmployeeForm({
                         {b.shortName ? `${b.shortName} — ${b.nameTh}` : b.nameTh}
                       </option>
                     ))}
-                  </select>
+                  </SearchSelect>
                 </FormField>
 
                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">

@@ -105,7 +105,8 @@
     "button": {
       "checkIn": "上班打卡",
       "checkOut": "下班打卡",
-      "checkOutOptional": "下班打卡（可选）"
+      "checkOutOptional": "下班打卡（可选）",
+      "checkedInAt": "已于 {time} 上班打卡"
     },
     "done": "✓ 今日工作已完成，谢谢！",
     "phase": {
@@ -170,6 +171,12 @@
       "gpsTooImprecise": "GPS 信号不够精确 — 请到空旷处再试",
       "impossibleTravel": "距离与时间不符 — 需要审核",
       "unknown": "原因不明"
+    },
+    "confirmOut": {
+      "question": "确定现在下班打卡？",
+      "detail": "现在还是上午。下班打卡后，今天不能再次打卡。",
+      "no": "暂不下班",
+      "yes": "下班打卡"
     }
   },
   "summary": {
@@ -389,7 +396,21 @@
       "notFound": "未找到借支申请",
       "notOwner": "您不是该申请的所有者",
       "notCancellable": "只能取消尚未审核的申请",
-      "blackout": "临近工资结算日，暂停受理预支申请。请在结算日后再试。"
+      "blackout": "临近工资结算日，暂停受理预支申请。请在结算日后再试。",
+      "outsideDays": "每月仅可在 {from} 日至 {to} 日申请预支"
+    },
+    "payday": {
+      "title": "发薪日期通知",
+      "since": "自2026年12月起执行",
+      "time": "发放时间 17:00",
+      "advanceLabel": "预支工资",
+      "advanceDays": "10日和20日",
+      "salaryLabel": "正常工资",
+      "salaryDay": "月底",
+      "everyMonth": "每月",
+      "newStaffLabel": "新员工须知：",
+      "newStaff": "试用期满后方可申请预支工资",
+      "closing": "为大家加油，请好好规划和管理自己的财务"
     }
   },
   "profile": {
@@ -484,6 +505,7 @@
       "title": "收入",
       "base": "基本工资",
       "allowance": "特殊津贴",
+      "ot": "加班费 (OT)",
       "other": "其他收入",
       "total": "收入合计"
     },

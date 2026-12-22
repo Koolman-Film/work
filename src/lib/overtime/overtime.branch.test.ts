@@ -8,8 +8,18 @@ const empFindUnique = vi.fn();
 const otCreate = vi.fn(async (..._a: unknown[]) => ({ id: 'ot-new' }));
 const otUpdate = vi.fn(async (..._a: unknown[]) => ({ id: 'ot1' }));
 const otFindUniqueVoid = vi.fn();
-vi.mock('@/lib/db/prisma', () => ({
-  prisma: {
+vi.mock('@/lib/payroll/cutoff-load', () => ({ loadCutoffForEmployee: vi.fn(async () => 26) }));
+const lockPayrollMonth = vi.fn(async (..._a: unknown[]) => true);
+vi.mock('@/lib/payroll/month-lock', () => ({
+  lockPayrollMonth: (...a: unknown[]) => lockPayrollMonth(...a),
+  withMonthLockRetry: (attempt: () => unknown) => attempt(),
+}));
+const payrollFindFirst = vi.fn(async (..._a: unknown[]) => null as { id: string } | null);
+vi.mock('@/lib/db/prisma', () => {
+  const prisma = {
+    $transaction: (fn: (tx: unknown) => unknown) => fn(prisma),
+    payroll: { findFirst: (...a: unknown[]) => payrollFindFirst(...a) },
+    holiday: { findMany: async () => [] },
     attendance: { findMany: (...a: unknown[]) => attendanceFindMany(...a) },
     overtimeEntry: {
       findMany: (...a: unknown[]) => otFindMany(...a),
@@ -19,8 +29,9 @@ vi.mock('@/lib/db/prisma', () => ({
     },
     payrollConfig: { findFirst: (...a: unknown[]) => payrollConfigFindFirst(...a) },
     employee: { findUnique: (...a: unknown[]) => empFindUnique(...a) },
-  },
-}));
+  };
+  return { prisma };
+});
 
 vi.mock('next/navigation', () => ({
   redirect: (u: string) => {
@@ -200,14 +211,65 @@ describe('voidOt — act-on gate', () => {
 
   it('scoped actor voiding an out-of-scope entry → redirect, no update', async () => {
     getUserAssignments.mockResolvedValue(scoped('attendance.overtime.manage', BRANCH_A));
-    otFindUniqueVoid.mockResolvedValue({ employee: { branchId: BRANCH_B, assignedBranchIds: [] } });
+    otFindUniqueVoid.mockResolvedValue({
+      employeeId: 'e1',
+      date: new Date('2026-07-10'),
+      status: 'Approved',
+      employee: { branchId: BRANCH_B, assignedBranchIds: [] },
+    });
     await expect(voidOt(fd({ ym: '2026-07', id: 'ot1' }))).rejects.toThrow(/REDIRECT:/);
     expect(otUpdate).not.toHaveBeenCalled();
   });
 
   it('scoped actor voiding an in-scope entry → soft-deletes', async () => {
     getUserAssignments.mockResolvedValue(scoped('attendance.overtime.manage', BRANCH_A));
-    otFindUniqueVoid.mockResolvedValue({ employee: { branchId: BRANCH_A, assignedBranchIds: [] } });
+    otFindUniqueVoid.mockResolvedValue({
+      employeeId: 'e1',
+      date: new Date('2026-07-10'),
+      status: 'Approved',
+      employee: { branchId: BRANCH_A, assignedBranchIds: [] },
+    });
+    await voidOt(fd({ ym: '2026-07', id: 'ot1' })).catch(() => {});
+    expect(otUpdate).toHaveBeenCalled();
+  });
+});
+
+describe('OT after the period is published', () => {
+  const EMP = '11111111-1111-4111-8111-111111111111';
+  beforeEach(() => {
+    vi.clearAllMocks();
+    requirePermission.mockResolvedValue({ user: { id: 'actor' } });
+    getUserAssignments.mockResolvedValue(scoped('attendance.overtime.manage', null));
+    empFindUnique.mockResolvedValue({ branchId: BRANCH_A, assignedBranchIds: [] });
+    payrollFindFirst.mockResolvedValue({ id: 'published' });
+  });
+
+  it('refuses an approval — it would never reach a payslip', async () => {
+    const call = approveOt(
+      fd({
+        ym: '2026-07',
+        employeeId: EMP,
+        // The 27th belongs to the NEXT payroll month under a 26th cut-off.
+        date: '2026-07-27',
+        minutes: '60',
+        rateType: 'PerHourAmount',
+        ratePerHour: '100',
+      }),
+    );
+    await expect(call).rejects.toThrow(/REDIRECT:.*error=/);
+    expect(payrollFindFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ month: '2026-08' }) }),
+    );
+    expect(otCreate).not.toHaveBeenCalled();
+  });
+
+  it('refuses to void paid OT, but still lets a "not OT" marker be undone', async () => {
+    const row = { employeeId: EMP, date: new Date('2026-07-10') };
+    const employee = { branchId: BRANCH_A, assignedBranchIds: [] };
+    otFindUniqueVoid.mockResolvedValue({ ...row, status: 'Approved', employee });
+    await expect(voidOt(fd({ ym: '2026-07', id: 'ot1' }))).rejects.toThrow(/error=/);
+    expect(otUpdate).not.toHaveBeenCalled();
+    otFindUniqueVoid.mockResolvedValue({ ...row, status: 'Rejected', employee });
     await voidOt(fd({ ym: '2026-07', id: 'ot1' })).catch(() => {});
     expect(otUpdate).toHaveBeenCalled();
   });

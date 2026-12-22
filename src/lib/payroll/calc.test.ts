@@ -943,3 +943,56 @@ describe('calcPayroll — position allowance (customer items 5 & 6)', () => {
     expect(withIt.deductAttendance.toString()).toBe('450');
   });
 });
+
+describe('calcPayroll — first month', () => {
+  const at = (baseSalary: string, daysOff: number, hasSso = true) =>
+    calcPayroll(
+      baseInput({
+        employee: { ...baseInput().employee, baseSalary, hasSso },
+        firstMonthDaysOff: daysOff,
+      }),
+    );
+
+  it('takes one day of salary (÷30) off for each day before the start date', () => {
+    const out = at('12000', 4);
+    expect(out.incomeBase.toString()).toBe('10400');
+    expect(out.breakdown.firstMonth).toMatchObject({ daysOff: 4 });
+  });
+
+  it('charges social security on the reduced salary', () => {
+    expect(at('12000', 4).deductSso.toString()).toBe('520');
+  });
+
+  it('never goes below zero', () => {
+    const out = at('12000', 31);
+    expect(out.incomeBase.toString()).toBe('0');
+    expect(out.deductSso.toString()).toBe('0');
+  });
+
+  it('keeps a day of absence priced on the full salary', () => {
+    const out = calcPayroll(
+      baseInput({
+        firstMonthDaysOff: 10,
+        attendances: [{ date: '2026-05-20', type: 'Absent' }],
+      }),
+    );
+    expect(out.deductAttendance.toString()).toBe('1000');
+  });
+
+  it('is a full month when omitted', () => {
+    const out = calcPayroll(baseInput());
+    expect(out.incomeBase.toString()).toBe('30000');
+    expect(out.breakdown.firstMonth).toBeNull();
+  });
+});
+
+describe('calcPayroll — approved OT', () => {
+  it('adds approved OT to its own bucket and to net pay, outside the SSO base', () => {
+    const plain = calcPayroll(baseInput());
+    const out = calcPayroll(baseInput({ overtime: [{ amount: '562.50' }, { amount: '150' }] }));
+    expect(out.incomeOt.toString()).toBe('712.5');
+    expect(out.incomeOther.toString()).toBe('0');
+    expect(out.deductSso.toString()).toBe(plain.deductSso.toString());
+    expect(out.netPay.minus(plain.netPay).toString()).toBe('712.5');
+  });
+});

@@ -820,3 +820,62 @@ describe('runPayrollDraft — leave deduction cap (0044)', () => {
     expect(Number(row.deductLeave)).toBe(1_000);
   });
 });
+
+describe('first month and overtime', () => {
+  const draft = (employeeId: string) =>
+    prisma.payroll.findFirstOrThrow({ where: { employeeId, month: MONTH } });
+
+  it('cuts the days before the start date only once the switch covers the hire', async () => {
+    const emp = await makeEmployee({ baseSalary: 12_000 });
+    await prisma.employee.update({
+      where: { id: emp.id },
+      data: { hiredAt: new Date('2026-06-05') },
+    });
+
+    await runPayrollDraft(MONTH);
+    expect(Number((await draft(emp.id)).incomeBase)).toBe(12_000); // off by default
+
+    await prisma.payrollConfig.updateMany({
+      data: { firstMonthProrationFrom: new Date('2026-06-06') },
+    });
+    await runPayrollDraft(MONTH);
+    expect(Number((await draft(emp.id)).incomeBase)).toBe(12_000); // hired before the switch
+
+    await prisma.payrollConfig.updateMany({
+      data: { firstMonthProrationFrom: new Date('2026-06-01') },
+    });
+    await runPayrollDraft(MONTH);
+    const row = await draft(emp.id);
+    expect(Number(row.incomeBase)).toBe(10_400); // 12000 − 4 × 400
+    expect(Number(row.netPay)).toBe(10_400);
+  });
+
+  it('pays approved OT as its own line and survives publishing', async () => {
+    const emp = await makeEmployee({ baseSalary: 12_000 });
+    const entry = (status: 'Approved' | 'Rejected', amount: number, day: string) =>
+      prisma.overtimeEntry.create({
+        data: {
+          employeeId: emp.id,
+          date: new Date(`${day}T00:00:00.000Z`),
+          minutes: 120,
+          rateType: 'Legal',
+          computedAmount: new Prisma.Decimal(amount),
+          status,
+          createdById: uid(),
+        },
+      });
+    await entry('Approved', 150, '2026-06-10');
+    await entry('Rejected', 999, '2026-06-11');
+    await entry('Approved', 777, '2026-08-10'); // another period
+
+    await runPayrollDraft(MONTH);
+    let row = await draft(emp.id);
+    expect(Number(row.incomeOt)).toBe(150);
+    expect(Number(row.netPay)).toBe(12_150);
+
+    await publishPayroll(MONTH, { today: '2026-07-01' });
+    row = await draft(emp.id);
+    expect(row.status).toBe('Published');
+    expect(Number(row.incomeOt)).toBe(150);
+  });
+});

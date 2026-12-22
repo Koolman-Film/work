@@ -17,8 +17,8 @@
  *         │                                                    │ Disputed    │
  *         │                                                    ╰─────────────╯
  *         │
- *         │ (initialState says hasCheckedIn=true) →
- *         │ show check-out button instead. Same flow but no GPS / selfie needed.
+ *         │ Check-out is a second, always-visible button: same flow but no
+ *         │ GPS / selfie. Which of the two is big: check-in-buttons.ts.
  *
  *   * The capturing-selfie phase is skipped entirely when selfieRequired=false.
  *     When required, the SelfieStep overlay handles capture → preview → confirm,
@@ -33,8 +33,9 @@
  */
 
 import { useLocale, useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { type CheckInState, submitCheckIn, submitCheckOut } from '@/lib/attendance/check-in';
+import { bangkokHourOf, checkInButtons } from '@/lib/attendance/check-in-buttons';
 import type { SelfieCapture } from '@/lib/attendance/selfie-provenance';
 import type { Locale } from '@/lib/i18n/config';
 import { formatTime } from '@/lib/i18n/format';
@@ -61,13 +62,14 @@ type Props = {
   selfieRequired: boolean;
   /**
    * Server-computed: ANY assigned branch has requireCheckOut=true.
-   * When false, after check-in the employee jumps straight to "done"
-   * (with an optional secondary check-out link). When true, the
-   * end-of-day check-out button is the prominent next step.
+   * When false, check-out is labelled optional and the day already counts as
+   * done after check-in.
    */
   checkOutRequired: boolean;
   initialState: CheckInState;
   dateLine: string;
+  /** Hour in Bangkok at render time, 0–23. */
+  initialHour: number;
 };
 
 const GEO_OPTIONS: PositionOptions = {
@@ -93,11 +95,26 @@ export default function CheckInClient({
   checkOutRequired,
   initialState,
   dateLine,
+  initialHour,
 }: Props) {
   const t = useTranslations('checkin');
   const locale = useLocale() as Locale;
   const [state, setStateLocal] = useState<CheckInState>(initialState);
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' });
+  const [hour, setHour] = useState(initialHour);
+  const [confirmingOut, setConfirmingOut] = useState(false);
+
+  // LINE keeps the page alive in the background: opened in the morning, it must
+  // still lead with check-out when the employee comes back to it at night.
+  useEffect(() => {
+    const tick = () => setHour(bangkokHourOf(new Date()));
+    const timer = setInterval(tick, 60_000);
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', tick);
+    };
+  }, []);
 
   function geoErrorMessage(err: GeolocationPositionError): string {
     switch (err.code) {
@@ -206,6 +223,7 @@ export default function CheckInClient({
   }
 
   async function onCheckOut() {
+    setConfirmingOut(false);
     try {
       setPhase({ kind: 'submitting' });
       const result = await submitCheckOut();
@@ -221,29 +239,15 @@ export default function CheckInClient({
     }
   }
 
-  // Which action to surface? Four cases.
-  //   - Has not checked in yet today        → 'check-in' (primary button).
-  //   - Checked in, not out, branch requires
-  //     check-out                           → 'check-out' (primary button).
-  //   - Checked in, not out, branch does
-  //     NOT require check-out               → 'done' (success card) +
-  //                                           optional "เช็คเอาท์" link.
-  //   - Already out (any branch policy)     → 'done' (success card only).
-  //
-  // The "checkOutRequired=false" branch is the new path: we treat the
-  // post-check-in state as terminal for the employee's UX. The Attendance
-  // row stays open until the force-checkout cron closes it at 22:00 BKK
-  // (or the employee taps the optional secondary link below).
-  const mode: 'check-in' | 'check-out' | 'done' = !state.hasCheckedIn
-    ? 'check-in'
-    : !state.hasCheckedOut && checkOutRequired
-      ? 'check-out'
-      : 'done';
-
-  // When in 'done' state but no actual clockOut was recorded yet, expose
-  // a quieter check-out link so motivated employees can still log their
-  // exit time. Hidden when the row is fully closed.
-  const showOptionalCheckOut = mode === 'done' && state.hasCheckedIn && !state.hasCheckedOut;
+  const buttons = checkInButtons({
+    hasCheckedIn: state.hasCheckedIn,
+    hasCheckedOut: state.hasCheckedOut,
+    bangkokHour: hour,
+  });
+  // Without a check-out requirement the day already counts at check-in; the row
+  // is closed by the 22:00 cron if they never tap check-out.
+  const dayDone = state.hasCheckedOut || (state.hasCheckedIn && !checkOutRequired);
+  const clockedInAt = state.clockInAt ? formatTime(new Date(state.clockInAt), locale) : '';
 
   const isBusy =
     phase.kind === 'capturing-selfie' ||
@@ -296,44 +300,58 @@ export default function CheckInClient({
 
         {/* Primary action */}
         <section className="mt-6">
-          {mode === 'check-in' && (
-            <PrimaryButton
-              label={isBusy ? '...' : t('button.checkIn')}
-              onClick={onCheckIn}
-              disabled={isBusy}
-              tone="primary"
-            />
+          {dayDone && (
+            <div className="mb-3 rounded-xl border border-green-200 bg-green-50 px-4 py-4 text-center text-sm text-green-800">
+              {t('done')}
+            </div>
           )}
-          {mode === 'check-out' && (
-            <PrimaryButton
-              label={isBusy ? '...' : t('button.checkOut')}
-              onClick={onCheckOut}
-              disabled={isBusy}
-              tone="secondary"
-            />
-          )}
-          {mode === 'done' && (
-            <>
-              <div className="rounded-xl border border-green-200 bg-green-50 px-4 py-4 text-center text-sm text-green-800">
-                {t('done')}
+
+          <div className="space-y-3">
+            {buttons.checkIn === 'big' ? (
+              <ActionButton
+                size="big"
+                label={isBusy ? '...' : t('button.checkIn')}
+                onClick={onCheckIn}
+                disabled={isBusy}
+              />
+            ) : (
+              <DoneRow label={t('button.checkedInAt', { time: clockedInAt })} />
+            )}
+
+            {buttons.checkOut === 'done' ? (
+              <DoneRow label={t('status.checkedOut')} />
+            ) : confirmingOut && buttons.checkOut === 'small' ? (
+              <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-center">
+                <p className="text-sm font-medium text-amber-900">{t('confirmOut.question')}</p>
+                <p className="mt-1 text-xs text-amber-800">{t('confirmOut.detail')}</p>
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  <ActionButton
+                    size="small"
+                    label={t('confirmOut.no')}
+                    onClick={() => setConfirmingOut(false)}
+                    disabled={isBusy}
+                  />
+                  <ActionButton
+                    size="small"
+                    label={t('confirmOut.yes')}
+                    onClick={onCheckOut}
+                    disabled={isBusy}
+                  />
+                </div>
               </div>
-              {/* Optional check-out — for branches where requireCheckOut=false,
-                  the day "ends" at check-in, but motivated employees can still
-                  log their exit time if they want. Hidden when the row already
-                  has clockOutAt (either user tapped this earlier, or the EOD
-                  force-checkout cron closed it). */}
-              {showOptionalCheckOut && (
-                <button
-                  type="button"
-                  onClick={onCheckOut}
-                  disabled={isBusy}
-                  className="mt-3 w-full rounded-lg border border-line bg-surface px-4 py-2.5 text-sm text-ink-2 transition hover:border-line-strong hover:text-ink-1 disabled:opacity-60"
-                >
-                  {isBusy ? '...' : t('button.checkOutOptional')}
-                </button>
-              )}
-            </>
-          )}
+            ) : (
+              <ActionButton
+                size={buttons.checkOut === 'big' && checkOutRequired ? 'big' : 'small'}
+                label={
+                  isBusy && buttons.checkOut === 'big'
+                    ? '...'
+                    : t(checkOutRequired ? 'button.checkOut' : 'button.checkOutOptional')
+                }
+                onClick={buttons.checkOut === 'big' ? onCheckOut : () => setConfirmingOut(true)}
+                disabled={isBusy || buttons.checkOut === 'locked'}
+              />
+            )}
+          </div>
 
           {/* Live phase feedback under the button */}
           <div className="mt-3 min-h-[1.5rem] text-center text-xs text-ink-3">
@@ -430,25 +448,38 @@ function StatusRow({
   );
 }
 
-function PrimaryButton({
+function ActionButton({
   label,
   onClick,
   disabled,
-  tone,
+  size,
 }: {
   label: string;
   onClick: () => void;
   disabled: boolean;
-  tone: 'primary' | 'secondary';
+  size: 'big' | 'small';
 }) {
-  const base = 'w-full rounded-xl px-5 py-4 text-base font-medium transition disabled:opacity-60';
   const cls =
-    tone === 'primary'
-      ? `${base} bg-brand-solid text-white hover:bg-brand-solid-hover`
-      : `${base} border border-line-strong bg-surface text-ink-1 hover:bg-surface-hover`;
+    size === 'big'
+      ? 'rounded-2xl bg-brand-solid px-5 py-8 text-xl font-semibold text-white hover:bg-brand-solid-hover'
+      : 'rounded-xl border border-line-strong bg-surface px-4 py-3 text-sm font-medium text-ink-2 hover:bg-surface-hover';
   return (
-    <button type="button" onClick={onClick} disabled={disabled} className={cls}>
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className={`w-full transition disabled:cursor-not-allowed disabled:opacity-60 ${cls}`}
+    >
       {label}
     </button>
+  );
+}
+
+function DoneRow({ label }: { label: string }) {
+  return (
+    <p className="rounded-xl bg-surface-muted px-4 py-3 text-center text-sm text-ink-3">
+      <span aria-hidden="true">✓ </span>
+      {label}
+    </p>
   );
 }

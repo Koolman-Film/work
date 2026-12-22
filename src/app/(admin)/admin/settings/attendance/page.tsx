@@ -3,6 +3,7 @@ import { Card, CardBody, CardHeader, CardTitle } from '@/components/ui/card';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
+import { SearchSelect } from '@/components/ui/search-select';
 import { DEFAULT_LATE_GRACE_MIN, DEFAULT_WORK_START } from '@/lib/attendance/late-policy';
 import { requirePermission } from '@/lib/auth/check-permission';
 import { prisma } from '@/lib/db/prisma';
@@ -289,13 +290,7 @@ export default async function AttendanceSettingsPage({
 
             <form action={addBranchCutoffAction} className="grid grid-cols-1 gap-4 sm:grid-cols-4">
               <FormField label="สาขา" htmlFor="branchId">
-                <select
-                  id="branchId"
-                  name="branchId"
-                  required
-                  defaultValue=""
-                  className={SELECT_CLASS}
-                >
+                <SearchSelect id="branchId" name="branchId" required defaultValue="">
                   <option value="" disabled>
                     เลือกสาขา...
                   </option>
@@ -304,7 +299,7 @@ export default async function AttendanceSettingsPage({
                       {b.name}
                     </option>
                   ))}
-                </select>
+                </SearchSelect>
               </FormField>
               <FormField label="รอบตัดเงินเดือน" htmlFor="branchCutoffDay">
                 <select

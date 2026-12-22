@@ -87,6 +87,7 @@ const PENALTY_KIND_LABEL: Record<PenaltyKindKey, string> = {
 const BREAKDOWN_LINES: { key: keyof Omit<PayrollBreakdown, 'netPay'>; label: string }[] = [
   { key: 'incomeBase', label: 'ฐานเงินเดือน' },
   { key: 'incomeAllowance', label: 'เงินพิเศษ' },
+  { key: 'incomeOt', label: 'ค่าล่วงเวลา (OT)' },
   { key: 'incomeOther', label: 'เงินเพิ่ม' },
   { key: 'deductSso', label: 'ประกันสังคม' },
   { key: 'deductAttendance', label: 'หักขาด/สาย' },

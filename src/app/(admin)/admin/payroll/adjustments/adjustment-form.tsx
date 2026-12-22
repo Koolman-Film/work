@@ -8,26 +8,10 @@ import { Combobox } from '@/components/ui/combobox';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { MonthPicker } from '@/components/ui/month-picker';
+import { SearchSelect } from '@/components/ui/search-select';
 import type { ReasonSuggestions } from './_reason-options';
-
-/** Common starter reasons, by kind. Merged with previously-used reasons from
- *  the DB to populate the รายการ combobox — admins pick one or type a new one. */
-const PRESET_REASONS: ReasonSuggestions = {
-  // Empty until M2 gives the form a Tax option. One preset, not a list:
-  // a tax line is the same line every month, and offering variants would
-  // invite free-text drift in the one field ภ.ง.ด.1 has to group by.
-  Tax: [],
-  Income: ['ค่าคอมมิชชั่น', 'โบนัส', 'ค่าตำแหน่ง', 'เบี้ยขยัน', 'ค่าน้ำมัน', 'ค่าเดินทาง', 'เงินช่วยเหลือ'],
-  Deduction: [
-    'หักค่าชุดฟอร์ม',
-    'หักค่าปรับ',
-    'หักของเสียหาย',
-    'หักค่าอุปกรณ์',
-    'หักเงินกู้/ผ่อน',
-    'หักขาดงาน',
-    'หักมาสาย',
-  ],
-};
+import { AdjustmentLines } from './adjustment-lines';
+import { reasonOptionsFor } from './adjustment-reasons';
 
 /**
  * Create/edit form for PayrollAdjustment (เงินเพิ่ม/เงินลด).
@@ -87,9 +71,7 @@ export function AdjustmentForm({
   // deduction presets as the radio changes.
   const [kind, setKind] = useState<'Income' | 'Deduction' | 'Tax'>(initial?.kind ?? 'Income');
 
-  // Presets + previously-used reasons for the current kind, deduped, preserving
-  // preset order first.
-  const reasonOptions = Array.from(new Set([...PRESET_REASONS[kind], ...reasonSuggestions[kind]]));
+  const reasonOptions = reasonOptionsFor(kind, reasonSuggestions);
 
   return (
     <>
@@ -108,12 +90,12 @@ export function AdjustmentForm({
             )}
 
             <FormField label="พนักงาน" htmlFor="employeeId" required>
-              <select
+              <SearchSelect
                 id="employeeId"
                 name="employeeId"
                 required
                 defaultValue={initial?.employeeId ?? ''}
-                className="block w-full max-w-md rounded-lg border border-line-strong px-3 py-2 text-sm focus:border-primary-500 focus:ring-primary-500"
+                className="max-w-md"
               >
                 <option value="" disabled>
                   — เลือกพนักงาน —
@@ -123,67 +105,86 @@ export function AdjustmentForm({
                     {e.label}
                   </option>
                 ))}
-              </select>
+              </SearchSelect>
             </FormField>
 
-            <FormField label="ประเภท" htmlFor="kind" required>
-              <div className="flex gap-4">
-                <label className="flex items-center gap-2 text-sm">
-                  <input
-                    type="radio"
-                    name="kind"
-                    value="Income"
-                    checked={kind === 'Income'}
-                    onChange={() => setKind('Income')}
-                    className="h-4 w-4 border-line-strong text-primary-600 focus:ring-primary-500"
-                  />
-                  <span className="font-medium text-emerald-700">เงินเพิ่ม</span>
-                </label>
-                <label className="flex items-center gap-2 text-sm">
-                  <input
-                    type="radio"
-                    name="kind"
-                    value="Deduction"
-                    checked={kind === 'Deduction'}
-                    onChange={() => setKind('Deduction')}
-                    className="h-4 w-4 border-line-strong text-primary-600 focus:ring-primary-500"
-                  />
-                  <span className="font-medium text-red-700">เงินลด</span>
-                </label>
+            {mode === 'create' ? (
+              <div className="space-y-1.5">
+                <p className="text-sm font-medium text-ink-2">
+                  รายการ<span className="ml-0.5 text-red-500">*</span>
+                </p>
+                <AdjustmentLines suggestions={reasonSuggestions} />
+                <p className="text-xs text-ink-3">
+                  เพิ่มได้หลายรายการพร้อมกัน — ใช้ความถี่และเดือนเดียวกันทุกรายการ
+                </p>
               </div>
-            </FormField>
+            ) : (
+              <>
+                <FormField label="ประเภท" htmlFor="kind" required>
+                  <div className="flex gap-4">
+                    <label className="flex items-center gap-2 text-sm">
+                      <input
+                        type="radio"
+                        name="kind"
+                        value="Income"
+                        checked={kind === 'Income'}
+                        onChange={() => setKind('Income')}
+                        className="h-4 w-4 border-line-strong text-primary-600 focus:ring-primary-500"
+                      />
+                      <span className="font-medium text-emerald-700">เงินเพิ่ม</span>
+                    </label>
+                    <label className="flex items-center gap-2 text-sm">
+                      <input
+                        type="radio"
+                        name="kind"
+                        value="Deduction"
+                        checked={kind === 'Deduction'}
+                        onChange={() => setKind('Deduction')}
+                        className="h-4 w-4 border-line-strong text-primary-600 focus:ring-primary-500"
+                      />
+                      <span className="font-medium text-red-700">เงินลด</span>
+                    </label>
+                  </div>
+                </FormField>
 
-            <FormField label="รายการ" htmlFor="reason" required hint="เลือกจากรายการ หรือพิมพ์เพิ่มเองได้">
-              {/* Styled searchable combobox: pick a preset / previously-used
+                <FormField
+                  label="รายการ"
+                  htmlFor="reason"
+                  required
+                  hint="เลือกจากรายการ หรือพิมพ์เพิ่มเองได้"
+                >
+                  {/* Styled searchable combobox: pick a preset / previously-used
                   reason, or type a brand-new one (which becomes a suggestion
                   next time). Options swap with the selected kind. */}
-              <Combobox
-                id="reason"
-                name="reason"
-                defaultValue={initial?.reason ?? ''}
-                options={reasonOptions}
-                maxLength={200}
-                placeholder="เลือกรายการ หรือพิมพ์เพิ่มเอง"
-              />
-            </FormField>
+                  <Combobox
+                    id="reason"
+                    name="reason"
+                    defaultValue={initial?.reason ?? ''}
+                    options={reasonOptions}
+                    maxLength={200}
+                    placeholder="เลือกรายการ หรือพิมพ์เพิ่มเอง"
+                  />
+                </FormField>
 
-            <FormField label="จำนวนเงิน (บาท)" htmlFor="amount" required>
-              {/* text + inputMode (not type=number): Safari lets arbitrary text
+                <FormField label="จำนวนเงิน (บาท)" htmlFor="amount" required>
+                  {/* text + inputMode (not type=number): Safari lets arbitrary text
                   into number inputs; pattern enforces digits + up to 2 decimals
                   at submit, the same rule the Zod schema re-checks server-side. */}
-              <Input
-                id="amount"
-                name="amount"
-                type="text"
-                inputMode="decimal"
-                pattern="\d+(\.\d{1,2})?"
-                title="ตัวเลข เช่น 1500 หรือ 1500.50"
-                placeholder="0.00"
-                required
-                defaultValue={initial?.amount ?? ''}
-                className="max-w-xs"
-              />
-            </FormField>
+                  <Input
+                    id="amount"
+                    name="amount"
+                    type="text"
+                    inputMode="decimal"
+                    pattern="\d+(\.\d{1,2})?"
+                    title="ตัวเลข เช่น 1500 หรือ 1500.50"
+                    placeholder="0.00"
+                    required
+                    defaultValue={initial?.amount ?? ''}
+                    className="max-w-xs"
+                  />
+                </FormField>
+              </>
+            )}
 
             <FormField label="ความถี่" htmlFor="frequency" required>
               <div className="space-y-2">

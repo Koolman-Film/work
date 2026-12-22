@@ -86,12 +86,12 @@ export type ReadFormResult =
   | { success: true; data: AdjustmentFormData }
   | { success: false; error: string };
 
-export function readForm(formData: FormData): ReadFormResult {
+type Line = Record<'kind' | 'reason' | 'amount', FormDataEntryValue | null>;
+
+function readLine(formData: FormData, line: Line): ReadFormResult {
   const parsed = Schema.safeParse({
     employeeId: formData.get('employeeId'),
-    kind: formData.get('kind'),
-    reason: formData.get('reason'),
-    amount: formData.get('amount'),
+    ...line,
     frequency: formData.get('frequency'),
     startMonth: formData.get('startMonth'),
     endMonth: formData.get('endMonth') ?? undefined,
@@ -101,6 +101,54 @@ export function readForm(formData: FormData): ReadFormResult {
     return { success: false, error: parsed.error.issues[0]?.message ?? 'ข้อมูลไม่ถูกต้อง' };
   }
   return { success: true, data: toStorage(parsed.data) };
+}
+
+/** One adjustment — the edit form. */
+export function readForm(formData: FormData): ReadFormResult {
+  return readLine(formData, {
+    kind: formData.get('kind'),
+    reason: formData.get('reason'),
+    amount: formData.get('amount'),
+  });
+}
+
+/** Bounds one submit; far above the most lines anyone keys for a person. */
+export const MAX_LINES = 20;
+
+export type ReadLinesResult =
+  | { success: true; data: AdjustmentFormData[] }
+  | { success: false; error: string };
+
+/**
+ * Several adjustments for one employee. `kind`, `reason` and `amount` repeat
+ * once per line; employee, frequency, months and note are shared. All or
+ * nothing: one bad line rejects the submit and names itself.
+ */
+export function readLinesForm(formData: FormData): ReadLinesResult {
+  const kinds = formData.getAll('kind');
+  const reasons = formData.getAll('reason');
+  const amounts = formData.getAll('amount');
+  if (kinds.length === 0 || kinds.length !== reasons.length || kinds.length !== amounts.length)
+    return { success: false, error: 'ข้อมูลไม่ถูกต้อง' };
+  if (kinds.length > MAX_LINES)
+    return { success: false, error: `เพิ่มได้ครั้งละไม่เกิน ${MAX_LINES} รายการ` };
+
+  const data: AdjustmentFormData[] = [];
+  for (const [i, kind] of kinds.entries()) {
+    const line = readLine(formData, {
+      kind,
+      reason: reasons[i] ?? null,
+      amount: amounts[i] ?? null,
+    });
+    if (!line.success) {
+      return {
+        success: false,
+        error: kinds.length > 1 ? `รายการที่ ${i + 1}: ${line.error}` : line.error,
+      };
+    }
+    data.push(line.data);
+  }
+  return { success: true, data };
 }
 
 /** Derive the UI frequency choice back from the stored month window. */

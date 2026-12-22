@@ -112,6 +112,7 @@ describe('an admin who already dismissed a previous release', () => {
     // that would have caught the old single-item modal dropping an entry.
     const batch = unseenItems(UPDATES, seen).map((i) => i.id);
     expect(batch).toEqual([
+      'legal-ot-multi-line-2026-12',
       'branch-settings-2026-11',
       'ui-refresh-2026-09',
       'auto-absence-2026-09',
@@ -173,7 +174,7 @@ describe('page ordering', () => {
   });
 
   it('the sidebar footer shows the newest release', () => {
-    expect(latestRelease(ALL_RELEASES)?.version).toBe('2026.11.1');
+    expect(latestRelease(ALL_RELEASES)?.version).toBe('2026.12.1');
   });
 });
 

@@ -6,7 +6,8 @@ import { redirect } from 'next/navigation';
 import { auditLog } from '@/lib/audit/log';
 import { requireGlobalPermission } from '@/lib/auth/require-global-permission';
 import { prisma } from '@/lib/db/prisma';
-import { readForm } from './adjustment-schema';
+import { readForm, readLinesForm } from './adjustment-schema';
+import { createAdjustmentLines } from './create-lines';
 
 /**
  * PayrollAdjustment (เงินเพิ่ม/เงินลด) CRUD actions.
@@ -25,31 +26,11 @@ const LIST = '/admin/payroll/adjustments';
 export async function createAdjustment(formData: FormData) {
   const { user } = await requireGlobalPermission('payroll.run');
 
-  const parsed = readForm(formData);
+  const parsed = readLinesForm(formData);
   if (!parsed.success) {
     redirect(`${LIST}/new?error=${encodeURIComponent(parsed.error)}`);
   }
-  const data = parsed.data;
-
-  const created = await prisma.payrollAdjustment.create({
-    data: {
-      employeeId: data.employeeId,
-      kind: data.kind,
-      reason: data.reason,
-      amount: new Prisma.Decimal(data.amount),
-      startMonth: data.startMonth,
-      endMonth: data.endMonth,
-      note: data.note,
-    },
-  });
-  auditLog({
-    actorId: user.id,
-    action: 'payrollAdjustment.create',
-    entityType: 'PayrollAdjustment',
-    entityId: created.id,
-    after: { ...data },
-    metadata: { source: 'admin-ui' },
-  });
+  await createAdjustmentLines(parsed.data, user.id, { source: 'admin-ui' });
 
   revalidatePath(LIST);
   revalidatePath('/admin/payroll');

@@ -10,8 +10,9 @@
  * existing string contract (same as MonthPicker).
  */
 
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
+import { FLOATING_PANEL_CLASS, useFloatingPanel } from './use-floating-panel';
 
 type Props = {
   id?: string;
@@ -24,6 +25,9 @@ type Props = {
   /** Allow committing a free-typed value not in `options`. Default true. */
   allowCustom?: boolean;
   maxLength?: number;
+  required?: boolean;
+  /** Make this the field a Dialog focuses when it opens. */
+  dialogAutofocus?: boolean;
   className?: string;
 };
 
@@ -35,32 +39,21 @@ export function Combobox({
   placeholder = 'เลือกหรือพิมพ์…',
   allowCustom = true,
   maxLength,
+  required,
+  dialogAutofocus,
   className,
 }: Props) {
   const [value, setValue] = useState(defaultValue);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [activeIdx, setActiveIdx] = useState(0);
-  const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const listId = useId();
 
-  // Close on outside click / Esc — same conventions as MonthPicker + Dialog.
-  useEffect(() => {
-    if (!open) return;
-    function onDown(e: MouseEvent) {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
-    }
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') setOpen(false);
-    }
-    document.addEventListener('mousedown', onDown);
-    window.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
+  const close = useCallback(() => setOpen(false), []);
+  useFloatingPanel(open, close, triggerRef, panelRef);
 
   // Focus the search box when the panel opens.
   useEffect(() => {
@@ -103,10 +96,25 @@ export function Combobox({
   }
 
   return (
-    <div ref={rootRef} className={cn('relative', className)}>
-      <input type="hidden" name={name} value={value} />
+    <div className={cn('relative', className)}>
+      {/* Behind the trigger rather than type="hidden", which browsers never
+          validate: an empty required reason must stop the submit here, not cost
+          the admin everything they typed on a round-trip. */}
+      <input
+        type="text"
+        name={name}
+        value={value}
+        required={required}
+        onChange={() => {}}
+        onFocus={() => triggerRef.current?.focus()}
+        tabIndex={-1}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 -z-10 size-full opacity-0"
+      />
 
       <button
+        ref={triggerRef}
+        data-autofocus={dialogAutofocus || undefined}
         type="button"
         id={id}
         onClick={() => {
@@ -138,7 +146,7 @@ export function Combobox({
       </button>
 
       {open && (
-        <div className="absolute left-0 top-full z-30 mt-1 w-full rounded-xl border border-line bg-surface p-1.5 shadow-lg">
+        <div ref={panelRef} popover="manual" className={FLOATING_PANEL_CLASS}>
           {/* Search box */}
           <input
             ref={searchRef}

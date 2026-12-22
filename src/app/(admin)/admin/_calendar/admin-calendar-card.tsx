@@ -18,6 +18,7 @@
 import { useMemo, useState, useTransition } from 'react';
 import { CalendarGrid } from '@/app/(liff)/liff/calendar/calendar-grid';
 import { Card, CardBody, CardHeader } from '@/components/ui/card';
+import { SearchSelect } from '@/components/ui/search-select';
 import {
   buildMonthGrid,
   currentMonthYM,
@@ -130,11 +131,11 @@ export function AdminCalendarCard({ branches, initialYm, initialData }: Props) {
 
         <div className="flex flex-wrap items-center gap-2">
           {/* Branch filter — first option = all branches */}
-          <select
+          <SearchSelect
             aria-label="กรองตามสาขา"
             value={branchId}
             onChange={onBranchChange}
-            className="max-w-[200px] rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm focus:border-primary-400 focus:outline-none focus:ring-2 focus:ring-primary-100"
+            className="w-[200px]"
           >
             <option value="">สาขาทั้งหมด</option>
             {branches.map((b) => (
@@ -142,7 +143,7 @@ export function AdminCalendarCard({ branches, initialYm, initialData }: Props) {
                 {b.name}
               </option>
             ))}
-          </select>
+          </SearchSelect>
 
           {/* Month navigator */}
           <div className="flex items-center gap-1 rounded-lg border border-line bg-surface px-1 py-0.5">

@@ -16,6 +16,7 @@ const base: NormalizedPayslipInput = {
     incomeBase: 20000,
     incomeAllowance: 0,
     incomeAllowanceLabel: null,
+    incomeOt: 0,
     incomeOther: 0,
     deductSso: 750,
     deductAdvance: 0,
@@ -310,6 +311,7 @@ describe('assemblePayslipDocument — letterhead passthrough', () => {
       incomeBase: 10000,
       incomeAllowance: 0,
       incomeAllowanceLabel: null,
+      incomeOt: 0,
       incomeOther: 0,
       deductSso: 0,
       deductAdvance: 0,
@@ -340,5 +342,18 @@ describe('assemblePayslipDocument — letterhead passthrough', () => {
     expect(doc.meta.branchEn).toBe('Chiang Mai');
     expect(doc.meta.letterhead.payslipNameEn).toBe('Acme Co., Ltd.');
     expect(doc.meta.letterhead.payslipLogoKey).toBe('admin-1/branch-logos/b1.png');
+  });
+});
+
+describe('assemblePayslipDocument — OT', () => {
+  it('shows approved OT as its own line, included in the income total', () => {
+    const doc = assemblePayslipDocument({
+      ...base,
+      buckets: { ...base.buckets, incomeOt: 562.5, netPay: base.buckets.netPay + 562.5 },
+    });
+    expect(doc.income.lines).toContainEqual(
+      expect.objectContaining({ key: 'ot', labelKey: 'income.ot', amount: 562.5 }),
+    );
+    expect(doc.income.total - doc.deduct.total).toBe(doc.net);
   });
 });

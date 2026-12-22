@@ -6,6 +6,8 @@ const VALID = {
   ssoSalaryCap: '17500',
   ssoAmountCap: '875',
   otMultiplier: '1.5',
+  otHolidayWorkMultiplier: '1',
+  otHolidayOtMultiplier: '3',
   workingDaysPerMonth: '30',
   otThresholdMinutes: '30',
   absentDeductionPerDay: '500',
@@ -108,4 +110,40 @@ describe('payrollMoneySchema — cash-advance limits', () => {
     expect(String(data.advanceMinRemaining)).toBe('2000');
     expect(data.advanceBlackoutDays).toBe(3);
   });
+});
+
+describe('advance request days and first-month proration', () => {
+  const parse = (over: Record<string, string>) =>
+    payrollMoneySchema.safeParse({ ...VALID, ...over });
+
+  it('is off when left blank', () => {
+    const r = parse({ advanceFromDay: '', advanceToDay: '', firstMonthProrationFrom: '' });
+    expect(r.success && toPayrollConfigData(r.data)).toMatchObject({
+      advanceFromDay: null,
+      advanceToDay: null,
+      firstMonthProrationFrom: null,
+    });
+  });
+
+  it('stores a full pair and a start date', () => {
+    const r = parse({
+      advanceFromDay: '5',
+      advanceToDay: '26',
+      firstMonthProrationFrom: '2027-01-01',
+    });
+    expect(r.success && toPayrollConfigData(r.data)).toMatchObject({
+      advanceFromDay: 5,
+      advanceToDay: 26,
+      firstMonthProrationFrom: new Date('2027-01-01T00:00:00.000Z'),
+    });
+  });
+
+  it.each([
+    ['5', ''],
+    ['', '26'],
+    ['26', '5'],
+    ['0', '26'],
+    ['5', '32'],
+  ])('rejects %s–%s', (advanceFromDay, advanceToDay) =>
+    expect(parse({ advanceFromDay, advanceToDay }).success).toBe(false));
 });
