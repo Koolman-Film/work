@@ -115,6 +115,11 @@ describe('leaveTable', () => {
     expect(r['t1:over']).toBe('1 ชม. (฿100.00)');
     expect(r['t1:penalty']).toBe('1 วัน');
   });
+  it('says an overdrawn balance is over, not left', () => {
+    const over = rows.map((r) => ({ ...r, remainingByType: { t1: -240 } }));
+    const t2 = leaveTable(over, types, cfg, period, 2026);
+    expect(t2.rows[0]?.['t1:remaining']).toBe('เกินสิทธิ 4 ชม.');
+  });
   it('adds a paid-out column only when a type was paid out', () => {
     const paid = rows.map((r) => ({ ...r, paidOutByType: { t1: 840 } }));
     const t2 = leaveTable(paid, types, cfg, period, 2026);
