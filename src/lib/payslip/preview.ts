@@ -77,6 +77,7 @@ export async function buildPreviewPayslipDocument(
     advanceCount: raw.advanceCount,
     attendance: raw.attendance,
     settledDays: raw.settledDays,
+    severeLateThresholdMin: raw.config.severeLateThresholdMin,
     settledLeaveTypeNames: raw.settledLeaveTypeNames,
     leaveOverMinutesTotal: raw.leaveOverMinutesTotal,
     // Empty on purpose: this path previews a DRAFT, and the per-request leave

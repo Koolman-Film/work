@@ -275,7 +275,8 @@ export type CalcBreakdown = {
       perUnit: Decimal;
       money: Decimal;
     };
-    lateSevere: { days: number; perDay: Decimal; money: Decimal };
+    /** `thresholdMin` names the line for the reader ("มาสายเกิน 30 นาที"). */
+    lateSevere: { days: number; thresholdMin: number; perDay: Decimal; money: Decimal };
     earlyLeave: { count: number; perUnit: Decimal; money: Decimal };
     /** Days of each kind paid with leave rather than money. */
     settledDays: SettlementDays;
@@ -648,6 +649,7 @@ export function calcPayroll(input: CalcInput): PayrollDraft {
           },
       lateSevere: {
         days: latePenalty.severeDays,
+        thresholdMin: latePolicy.severeThresholdMin,
         perDay: dayAmount,
         money: severeLateMoney.toDecimalPlaces(2),
       },

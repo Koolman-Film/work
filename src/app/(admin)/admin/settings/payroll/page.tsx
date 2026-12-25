@@ -206,7 +206,7 @@ export default async function PayrollConfigPage({
                 />
               </FormField>
               <p className="text-sm text-ink-4">
-                นโยบายมาสาย (3 ครั้ง / สายรุนแรง) ตั้งค่าที่หน้า "การมาสาย & รอบจ่าย"
+                นโยบายมาสาย (3 ครั้ง / สายเกินเกณฑ์) ตั้งค่าที่หน้า "การมาสาย & รอบจ่าย"
               </p>
             </CardBody>
           </Card>

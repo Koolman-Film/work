@@ -186,12 +186,12 @@ export default async function AttendanceSettingsPage({
                 defaultChecked={severeLateEnabled}
                 className="h-4 w-4 rounded border-ink-5"
               />
-              <span>เปิดใช้กฎ “มาสายรุนแรง + ไม่ได้ลา = หัก 1 วัน”</span>
+              <span>เปิดใช้กฎ “มาสายเกินเกณฑ์ + ไม่ได้ลา = หัก 1 วัน”</span>
             </label>
             <FormField
-              label="เกณฑ์สายรุนแรง (นาทีหลังเวลาเข้างาน)"
+              label="เกณฑ์มาสายที่หัก 1 วัน (นาทีหลังเวลาเข้างาน)"
               htmlFor="severeLateThresholdMin"
-              hint="มาสายเกินกี่นาทีถือว่า “สายรุนแรง” เช่น 30 = เข้างาน 9:31 ขึ้นไป (เมื่อเวลาเข้างาน 9:00) — ถ้าวันนั้นมีการลา จะไม่หักซ้ำ"
+              hint="มาสายเกินกี่นาทีจึงหัก 1 วัน เช่น 30 = เข้างาน 9:31 ขึ้นไป (เมื่อเวลาเข้างาน 9:00) — ถ้าวันนั้นมีการลา จะไม่หักซ้ำ"
             >
               <Input
                 id="severeLateThresholdMin"

@@ -76,11 +76,10 @@ const BUSY_ERROR_TH = 'ระบบกำลังประมวลผลรา
 // changed (or this page loaded stale) between render and submit.
 const PERMISSION_ERROR_TH = 'ไม่มีสิทธิ์หักสิทธิวันลาแทนค่าปรับนี้';
 
-const PENALTY_KIND_LABEL: Record<PenaltyKindKey, string> = {
-  Absent: 'ขาดงาน',
-  LateThreeStrike: 'มาสายครบกำหนด',
-  SevereLate: 'มาสายรุนแรง',
-};
+function penaltyKindLabel(kind: PenaltyKindKey, severeLateThresholdMin: number): string {
+  if (kind === 'SevereLate') return `มาสายเกิน ${severeLateThresholdMin} นาที`;
+  return kind === 'Absent' ? 'ขาดงาน' : 'มาสายครบกำหนด';
+}
 
 // The breakdown lines shown side-by-side with baseline (netPay is its
 // own row below, since it's the bottom-line total rather than a component).
@@ -120,6 +119,7 @@ function PenaltySettlementLine({
   leaveTypeName,
   isDraft,
   canSettle,
+  severeLateThresholdMin,
   leaveTypeOptions,
 }: {
   employeeId: string;
@@ -130,6 +130,7 @@ function PenaltySettlementLine({
   leaveTypeName: string | undefined;
   isDraft: boolean;
   canSettle: boolean;
+  severeLateThresholdMin: number;
   leaveTypeOptions: LeaveTypeOption[];
 }) {
   const router = useRouter();
@@ -247,7 +248,7 @@ function PenaltySettlementLine({
     <div className="space-y-1.5 rounded-md border border-line-soft px-3 py-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-sm text-ink-2">
-          {PENALTY_KIND_LABEL[kind]}{' '}
+          {penaltyKindLabel(kind, severeLateThresholdMin)}{' '}
           <span className="text-xs text-ink-4">(เกิดขึ้นจริงเดือนนี้ {actualDays} วัน)</span>
         </span>
         <span className="text-sm font-medium text-ink-1">
@@ -366,12 +367,14 @@ function PenaltySettlementSection({
   row,
   month,
   canSettle,
+  severeLateThresholdMin,
   leaveTypeOptions,
   penalty,
 }: {
   row: ReconRow;
   month: string;
   canSettle: boolean;
+  severeLateThresholdMin: number;
   leaveTypeOptions: LeaveTypeOption[];
   penalty: PenaltyRowInfo;
 }) {
@@ -394,6 +397,7 @@ function PenaltySettlementSection({
           leaveTypeName={penalty.leaveTypeNames[kind]}
           isDraft={penalty.isDraft}
           canSettle={canSettle}
+          severeLateThresholdMin={severeLateThresholdMin}
           leaveTypeOptions={leaveTypeOptions}
         />
       ))}
@@ -405,12 +409,14 @@ function RowDerivation({
   row,
   month,
   canSettle,
+  severeLateThresholdMin,
   leaveTypeOptions,
   penalty,
 }: {
   row: ReconRow;
   month: string;
   canSettle: boolean;
+  severeLateThresholdMin: number;
   leaveTypeOptions: LeaveTypeOption[];
   penalty: PenaltyRowInfo | undefined;
 }) {
@@ -493,6 +499,7 @@ function RowDerivation({
           row={row}
           month={month}
           canSettle={canSettle}
+          severeLateThresholdMin={severeLateThresholdMin}
           leaveTypeOptions={leaveTypeOptions}
           penalty={penalty}
         />
@@ -505,12 +512,14 @@ export function ReconcileRows({
   rows,
   month,
   canSettle,
+  severeLateThresholdMin,
   leaveTypeOptions,
   penaltyByEmployee,
 }: {
   rows: ReconRow[];
   month: string;
   canSettle: boolean;
+  severeLateThresholdMin: number;
   leaveTypeOptions: LeaveTypeOption[];
   penaltyByEmployee: Record<string, PenaltyRowInfo>;
 }) {
@@ -568,6 +577,7 @@ export function ReconcileRows({
                     row={row}
                     month={month}
                     canSettle={canSettle}
+                    severeLateThresholdMin={severeLateThresholdMin}
                     leaveTypeOptions={leaveTypeOptions}
                     penalty={penalty}
                   />

@@ -71,6 +71,8 @@ export type NormalizedPayslipInput = {
    * ordinary attendance line is omitted entirely.
    */
   settledDays?: Partial<SettlementDays>;
+  /** Names the SevereLate line by its rule ("มาสายเกิน 30 นาที"); staff found "รุนแรง" alarming. */
+  severeLateThresholdMin: number;
   /**
    * Which leave type absorbed each settled kind — for the note's wording.
    * Carries both the Thai canonical `name` and the optional `nameByLocale`
@@ -108,6 +110,7 @@ export function assemblePayslipDocument(input: NormalizedPayslipInput): PayslipD
     advanceCount,
     attendance,
     settledDays,
+    severeLateThresholdMin,
     settledLeaveTypeNames,
     leaveOverMinutesTotal,
     sweptLeaves,
@@ -215,7 +218,7 @@ export function assemblePayslipDocument(input: NormalizedPayslipInput): PayslipD
     deduct.push({
       key: SETTLED_KIND_LINE_KEY[kind],
       labelKey: `deduct.${SETTLED_KIND_LINE_KEY[kind]}`,
-      vars: { days },
+      vars: kind === 'SevereLate' ? { days, minutes: severeLateThresholdMin } : { days },
       leaveType,
       amount: 0,
       detail: null,
@@ -453,6 +456,7 @@ export async function getPayslipDocument(
     advanceCount: advances.length,
     attendance,
     settledDays: settlement?.days,
+    severeLateThresholdMin: config.severeLateThresholdMin,
     settledLeaveTypeNames: settlement?.leaveTypeNames,
     leaveOverMinutesTotal: leaves.reduce((s, l) => s + (l.overQuotaMinutes ?? 0), 0),
     sweptLeaves: leaves.map((l) => ({

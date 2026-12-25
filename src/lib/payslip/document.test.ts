@@ -1,4 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import en from '../../../messages/en.json';
+import km from '../../../messages/km.json';
+import lo from '../../../messages/lo.json';
+import my from '../../../messages/my.json';
+import th from '../../../messages/th.json';
+import zh from '../../../messages/zh-CN.json';
 import { assemblePayslipDocument, type NormalizedPayslipInput } from './document';
 
 const base: NormalizedPayslipInput = {
@@ -33,6 +39,7 @@ const base: NormalizedPayslipInput = {
   attendance: { absent: 0, late: 0 },
   leaveOverMinutesTotal: 0,
   sweptLeaves: [],
+  severeLateThresholdMin: 30,
   rateInputs: {
     ssoRate: 0.05,
     ssoSalaryCap: 15000,
@@ -277,6 +284,20 @@ describe('assemblePayslipDocument — settled-with-leave note', () => {
     expect(line?.leaveType).toEqual({ name: 'วันลา', nameByLocale: null });
   });
 
+  it('names a settled long lateness by the minutes in the setting, never "รุนแรง"', () => {
+    const doc = assemblePayslipDocument({
+      ...base,
+      settledDays: { SevereLate: 1 },
+      severeLateThresholdMin: 45,
+    });
+    const line = doc.deduct.lines.find((l) => l.key === 'settledSevereLate');
+    expect(line?.vars).toEqual({ days: 1, minutes: 45 });
+    for (const messages of [th, en, zh, lo, km, my]) {
+      expect(messages.payslip.deduct.settledSevereLate).toContain('{minutes}');
+    }
+    expect(JSON.stringify(th)).not.toContain('รุนแรง');
+  });
+
   it('adds no settled-penalty line when nothing was settled this month', () => {
     const doc = assemblePayslipDocument({
       ...base,
@@ -329,6 +350,7 @@ describe('assemblePayslipDocument — letterhead passthrough', () => {
     attendance: { absent: 0, late: 0 },
     leaveOverMinutesTotal: 0,
     sweptLeaves: [],
+    severeLateThresholdMin: 30,
     rateInputs: {
       ssoRate: 0.05,
       ssoSalaryCap: 15000,

@@ -519,7 +519,7 @@
       "attendance": "អវត្តមាន/មកយឺត",
       "settledAbsent": "អវត្តមាន — កាត់ចេញ {days} ថ្ងៃពី {leaveType}",
       "settledLateThreeStrike": "មកយឺតដល់កំណត់បីដង — កាត់ចេញ {days} ថ្ងៃពី {leaveType}",
-      "settledSevereLate": "មកយឺតធ្ងន់ធ្ងរ — កាត់ចេញ {days} ថ្ងៃពី {leaveType}",
+      "settledSevereLate": "មកយឺតលើសពី {minutes} នាទី — កាត់ចេញ {days} ថ្ងៃពី {leaveType}",
       "leave": "ច្បាប់ឈប់លើសកំណត់",
       "leaveItem": "ច្បាប់ឈប់លើសកំណត់ · {leaveType} {date}",
       "debt": "បំណុល/បង់រំលស់",

@@ -325,7 +325,7 @@ export function RowDetail({
                   {(detail.breakdown.attendance.lateSevere.money !== '0.00' ||
                     detail.breakdown.attendance.lateSevere.settledDays > 0) && (
                     <Line
-                      label="มาสายรุนแรง"
+                      label={`มาสายเกิน ${detail.breakdown.attendance.lateSevere.thresholdMin} นาที`}
                       formula={`${moneyDaysFor(detail.breakdown.attendance.lateSevere.days, detail.breakdown.attendance.lateSevere.settledDays)} วัน × ${detail.breakdown.attendance.lateSevere.perDay}${settledNote(detail.breakdown.attendance.lateSevere.settledDays, detail.breakdown.attendance.lateSevere.leaveTypeName)}`}
                       value={`-${detail.breakdown.attendance.lateSevere.money}`}
                     />
