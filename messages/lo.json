@@ -519,7 +519,7 @@
       "attendance": "ຂາດ/ມາຊ້າ/ອອກກ່ອນ",
       "settledAbsent": "ຂາດງານ — ຫັກຈາກສິດ{leaveType} {days} ວັນ",
       "settledLateThreeStrike": "ມາຊ້າຄົບກຳນົດ — ຫັກຈາກສິດ{leaveType} {days} ວັນ",
-      "settledSevereLate": "ມາຊ້າຮ້າຍແຮງ — ຫັກຈາກສິດ{leaveType} {days} ວັນ",
+      "settledSevereLate": "ມາຊ້າເກີນ {minutes} ນາທີ — ຫັກຈາກສິດ{leaveType} {days} ວັນ",
       "leave": "ລາເກີນສິດ",
       "leaveItem": "ລາເກີນສິດ · {leaveType} {date}",
       "debt": "ໜີ້/ຜ່ອນຊຳລະ",

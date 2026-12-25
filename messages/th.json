@@ -564,7 +564,7 @@
       "attendance": "ขาด/สาย/ออกก่อน",
       "settledAbsent": "ขาดงาน — หักจากสิทธิ{leaveType} {days} วัน",
       "settledLateThreeStrike": "มาสายครบกำหนด — หักจากสิทธิ{leaveType} {days} วัน",
-      "settledSevereLate": "มาสายรุนแรง — หักจากสิทธิ{leaveType} {days} วัน",
+      "settledSevereLate": "มาสายเกิน {minutes} นาที — หักจากสิทธิ{leaveType} {days} วัน",
       "leave": "ลาเกินสิทธิ",
       "leaveItem": "ลาเกินสิทธิ · {leaveType} {date}",
       "debt": "หนี้/ผ่อนชำระ",

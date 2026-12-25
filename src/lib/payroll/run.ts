@@ -1182,6 +1182,7 @@ export type SerializedBreakdown = {
     };
     lateSevere: {
       days: number;
+      thresholdMin: number;
       perDay: string;
       money: string;
       settledDays: number;
@@ -1250,7 +1251,12 @@ export type PayrollRowDetailRaw = {
     baseSalary: number;
     allowanceLabel: string | null;
   };
-  config: { ssoRate: number; ssoSalaryCap: number; workingDaysPerMonth: number };
+  config: {
+    ssoRate: number;
+    ssoSalaryCap: number;
+    workingDaysPerMonth: number;
+    severeLateThresholdMin: number;
+  };
 };
 
 export async function payrollRowDetailRaw(
@@ -1265,7 +1271,12 @@ export async function payrollRowDetailRaw(
 
   const [config, employee, adjustments] = await Promise.all([
     prisma.payrollConfig.findFirstOrThrow({
-      select: { ssoRate: true, ssoSalaryCap: true, workingDaysPerMonth: true },
+      select: {
+        ssoRate: true,
+        ssoSalaryCap: true,
+        workingDaysPerMonth: true,
+        severeLateThresholdMin: true,
+      },
     }),
     prisma.employee.findUniqueOrThrow({
       where: { id: employeeId },
@@ -1331,6 +1342,7 @@ export async function payrollRowDetailRaw(
     config: {
       ssoRate: config.ssoRate.toNumber(),
       ssoSalaryCap: config.ssoSalaryCap.toNumber(),
+      severeLateThresholdMin: config.severeLateThresholdMin,
       workingDaysPerMonth: config.workingDaysPerMonth,
     },
   };
@@ -1449,6 +1461,7 @@ export async function payrollRowDetail(
         },
         lateSevere: {
           days: b.attendance.lateSevere.days,
+          thresholdMin: b.attendance.lateSevere.thresholdMin,
           perDay: money(b.attendance.lateSevere.perDay),
           money: money(b.attendance.lateSevere.money),
           settledDays: b.attendance.settledDays.SevereLate,

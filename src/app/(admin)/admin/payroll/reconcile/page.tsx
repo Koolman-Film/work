@@ -223,7 +223,7 @@ export default async function PayrollReconcilePage({
   // server then refuses with `notFound()`.
   const canSettle = (await getPermittedBranches(user, 'payroll.run')) === 'all';
 
-  const [settlements, payrollStatuses, freshDrafts, penaltyLeaveTypes] = await Promise.all([
+  const [settlements, payrollStatuses, freshDrafts, penaltyLeaveTypes, config] = await Promise.all([
     // Reused rather than re-querying the same rows — see penalty-settlement-load.ts.
     loadSettlementsForMonth(month),
     // Per-employee Draft/Published/Locked — a month's rows can be published
@@ -245,6 +245,7 @@ export default async function PayrollReconcilePage({
           orderBy: { name: 'asc' },
         })
       : Promise.resolve([]),
+    prisma.payrollConfig.findFirstOrThrow({ select: { severeLateThresholdMin: true } }),
   ]);
 
   const statusByEmployee = new Map<string, string>(
@@ -348,6 +349,7 @@ export default async function PayrollReconcilePage({
         rows={view.rows.filter((r) => r.current !== null)}
         month={month}
         canSettle={canSettle}
+        severeLateThresholdMin={config.severeLateThresholdMin}
         leaveTypeOptions={penaltyLeaveTypes}
         penaltyByEmployee={penaltyByEmployee}
       />

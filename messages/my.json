@@ -519,7 +519,7 @@
       "attendance": "ပျက်ကွက်/နောက်ကျ",
       "settledAbsent": "ပျက်ကွက်မှု — {leaveType} ခွင့်မှ {days} ရက် နုတ်ယူသည်",
       "settledLateThreeStrike": "သုံးကြိမ်နောက်ကျမှု — {leaveType} ခွင့်မှ {days} ရက် နုတ်ယူသည်",
-      "settledSevereLate": "အလွန်အမင်းနောက်ကျမှု — {leaveType} ခွင့်မှ {days} ရက် နုတ်ယူသည်",
+      "settledSevereLate": "{minutes} မိနစ်ထက်ပို နောက်ကျမှု — {leaveType} ခွင့်မှ {days} ရက် နုတ်ယူသည်",
       "leave": "ခွင့်ကျော်လွန်",
       "leaveItem": "ခွင့်ကျော်လွန် · {leaveType} {date}",
       "debt": "အကြွေး/အရစ်ကျ",

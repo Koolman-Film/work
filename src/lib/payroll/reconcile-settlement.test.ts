@@ -17,7 +17,7 @@ function attendance(
   return {
     absent: { count: 0, derivedDays: 0, perDay: ZERO, money: ZERO },
     lateTier1: { mode: 'flat', count: 0, perUnit: ZERO, money: ZERO },
-    lateSevere: { days: 0, perDay: ZERO, money: ZERO },
+    lateSevere: { days: 0, thresholdMin: 30, perDay: ZERO, money: ZERO },
     earlyLeave: { count: 0, perUnit: ZERO, money: ZERO },
     settledDays: { ...EMPTY_SETTLEMENT },
     ...overrides,
@@ -69,7 +69,7 @@ describe('actualDaysFromAttendance', () => {
 
   it('reads SevereLate straight off lateSevere.days', () => {
     const days = actualDaysFromAttendance(
-      attendance({ lateSevere: { days: 1, perDay: ZERO, money: ZERO } }),
+      attendance({ lateSevere: { days: 1, thresholdMin: 30, perDay: ZERO, money: ZERO } }),
     );
     expect(days.SevereLate).toBe(1);
   });
