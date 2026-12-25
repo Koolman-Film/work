@@ -46,7 +46,7 @@
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",
     "@line/bot-sdk": "^11.0.0",
-    "@line/liff": "^2.27.0",
+    "@line/liff": "^2.31.2",
     "@prisma/client": "^6.0.0",
     "@sentry/nextjs": "^9.47.2",
     "@sparticuz/chromium": "^149.0.0",
