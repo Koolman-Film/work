@@ -172,6 +172,8 @@ jobs:
       # Forgejo and GitHub, and Forgejo's action mirror does not carry that
       # action. Left out are the services no spec touches; vector also needs
       # the Docker socket, which Forgejo's CI jobs do not get.
+      - name: Docker command, which the Supabase CLI needs (GitHub's runners have it)
+        run: command -v docker || { apt-get update -qq && apt-get install -y -qq --no-install-recommends docker-cli >/dev/null; }
       - run: npm install --global supabase@3.8.0
       - run: supabase start -x studio,postgres-meta,imgproxy,edge-runtime,logflare,vector,mailpit,supavisor
 
