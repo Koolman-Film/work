@@ -272,3 +272,9 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 7
+
+      # Forgejo's runner keeps its Docker between jobs, so a stack left running
+      # blocks its disk clean-up and the next run would start on old data.
+      - name: Stop the local Supabase stack
+        if: ${{ always() }}
+        run: if command -v supabase >/dev/null; then supabase stop --no-backup; fi
