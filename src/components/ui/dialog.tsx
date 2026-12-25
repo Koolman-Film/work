@@ -133,8 +133,10 @@ export function Dialog({ open, onClose, title, children, dismissable = true, cla
           // text-left is load-bearing: the panel is position:fixed but text-align
           // still INHERITS from the DOM parent — a dialog triggered from a
           // right-aligned context (e.g. a table's actions cell) would otherwise
-          // render fully right-aligned.
-          'relative w-full rounded-t-2xl bg-surface p-5 text-left shadow-hero sm:max-w-md sm:rounded-2xl',
+          // render fully right-aligned. whitespace-normal is the same story:
+          // table cells are nowrap (globals.css), so a long message would run
+          // out of the panel instead of wrapping.
+          'relative w-full whitespace-normal rounded-t-2xl bg-surface p-5 text-left shadow-hero sm:max-w-md sm:rounded-2xl',
           'opacity-0 scale-[0.98] transition-[opacity,transform] duration-[var(--duration-base)] ease-[var(--ease-out-soft)]',
           'data-[open=true]:scale-100 data-[open=true]:opacity-100',
           className,
