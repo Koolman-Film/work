@@ -167,10 +167,15 @@ jobs:
       # Supabase password grant — a bare Postgres service (what the integration
       # job uses) cannot serve that. So CI runs the same local stack developers
       # do, from the committed supabase/config.toml.
-      - uses: supabase/setup-cli@v1
-        with:
-          version: latest
-      - run: supabase start
+      #
+      # From npm, not the supabase/setup-cli action: this file runs on both
+      # Forgejo and GitHub, and Forgejo's action mirror does not carry that
+      # action. Left out are the services no spec touches; vector also needs
+      # the Docker socket, which Forgejo's CI jobs do not get.
+      - name: Docker command, which the Supabase CLI needs (GitHub's runners have it)
+        run: command -v docker || { apt-get update -qq && apt-get install -y -qq --no-install-recommends docker-cli >/dev/null; }
+      - run: npm install --global supabase@3.8.0
+      - run: supabase start -x studio,postgres-meta,imgproxy,edge-runtime,logflare,vector,mailpit,supavisor
 
       # Reconstruct .env.local from the stack the CLI just brought up. The seed
       # scripts read it via `dotenv -e .env.local`, and Next picks it up for the
@@ -257,8 +262,10 @@ jobs:
       # uses `next build && next start` rather than `next dev`.
       - run: pnpm test:e2e
 
+      # GitHub only: this action refuses to run on any other server. On Forgejo
+      # the failures are in the job log.
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && github.server_url == 'https://github.com' }}
         with:
           name: playwright-report
           path: |

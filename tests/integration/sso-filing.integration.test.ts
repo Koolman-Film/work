@@ -37,7 +37,13 @@ async function reset() {
 
 async function makeEmp(
   branchId: string,
-  over: { firstName?: string; hasSso?: boolean; nationalId?: string | null; status?: string },
+  over: {
+    firstName?: string;
+    hasSso?: boolean;
+    nationalId?: string | null;
+    titlePrefix?: 'Mr' | null;
+    status?: string;
+  },
 ) {
   const user = await prisma.user.create({ data: {} });
   return prisma.employee.create({
@@ -49,6 +55,7 @@ async function makeEmp(
       // case) as absent and fall back to the default — use `in` to only
       // default when the key wasn't passed at all.
       nationalId: 'nationalId' in over ? over.nationalId : '1101700207289',
+      titlePrefix: 'titlePrefix' in over ? over.titlePrefix : 'Mr',
       branchId,
       salaryType: 'Monthly',
       baseSalary: new Prisma.Decimal(20000),
@@ -79,7 +86,9 @@ afterAll(async () => {
 
 describe('loadSsoFiling', () => {
   it('aggregates insured employees of the branch with wages/contribution + totals', async () => {
-    const branch = await prisma.branch.create({ data: { name: 'HQ', ssoAccountNo: '1234567890' } });
+    const branch = await prisma.branch.create({
+      data: { name: 'HQ', ssoAccountNo: '1234567890', ssoBranchNo: '000000' },
+    });
     const e1 = await makeEmp(branch.id, { firstName: 'ก' });
     await makePayroll(e1.id, 20000, 750); // wage over cap → contribution capped at 750
     const filing = await loadSsoFiling(MONTH, branch.id);
@@ -98,7 +107,12 @@ describe('loadSsoFiling', () => {
       count: 1,
     });
     expect(filing?.ratePercent).toBe(5);
-    expect(filing?.problems).toEqual({ missingNationalIds: 0, missingBranchSso: false });
+    expect(filing?.problems).toEqual({
+      missingNationalIds: 0,
+      missingTitlePrefixes: 0,
+      missingBranchSso: false,
+      missingBranchSsoNo: false,
+    });
   });
 
   it('excludes non-SSO, archived, and other-branch employees', async () => {
@@ -114,11 +128,18 @@ describe('loadSsoFiling', () => {
     expect(filing?.rows[0]?.employeeId).toBe(insured.id);
   });
 
-  it('flags missing national IDs and missing branch SSO number', async () => {
-    const branch = await prisma.branch.create({ data: { name: 'HQ', ssoAccountNo: null } });
-    const e = await makeEmp(branch.id, { nationalId: null });
+  it('flags missing national IDs, title prefixes, branch SSO account and branch number', async () => {
+    const branch = await prisma.branch.create({
+      data: { name: 'HQ', ssoAccountNo: null, ssoBranchNo: null },
+    });
+    const e = await makeEmp(branch.id, { nationalId: null, titlePrefix: null });
     await makePayroll(e.id, 20000, 750);
     const filing = await loadSsoFiling(MONTH, branch.id);
-    expect(filing?.problems).toEqual({ missingNationalIds: 1, missingBranchSso: true });
+    expect(filing?.problems).toEqual({
+      missingNationalIds: 1,
+      missingTitlePrefixes: 1,
+      missingBranchSso: true,
+      missingBranchSsoNo: true,
+    });
   });
 });
